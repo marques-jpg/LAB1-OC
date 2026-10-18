@@ -1,0 +1,58 @@
+Available PAPI preset and user defined events plus hardware information.
+--------------------------------------------------------------------------------
+PAPI version             : 7.2.0.0
+Operating system         : Linux 6.18.20
+Vendor string and code   : AuthenticAMD (2, 0x2)
+Model string and code    : AMD Ryzen 5 7640HS w/ Radeon 760M Graphics (116, 0x74)
+CPU revision             : 1.000000
+CPUID                    : Family/Model/Stepping 25/116/1, 0x19/0x74/0x01
+CPU Max MHz              : 5017
+CPU Min MHz              : 409
+Total cores              : 12
+SMT threads per core     : 2
+Cores per socket         : 6
+Sockets                  : 1
+Cores per NUMA region    : 12
+NUMA regions             : 1
+Running in a VM          : no
+Number Hardware Counters : 5
+Max Multiplex Counters   : 384
+Fast counter read (rdpmc): yes
+--------------------------------------------------------------------------------
+
+================================================================================
+  PAPI Preset Events
+================================================================================
+    Name        Code    Deriv Description (Note)
+PAPI_L1_DCM  0x80000000  No   Level 1 data cache misses
+PAPI_L2_DCM  0x80000002  No   Level 2 data cache misses
+PAPI_L2_ICM  0x80000003  Yes  Level 2 instruction cache misses
+PAPI_L2_TCM  0x80000007  Yes  Level 2 cache misses
+PAPI_TLB_DM  0x80000014  No   Data translation lookaside buffer misses
+PAPI_TLB_IM  0x80000015  Yes  Instruction translation lookaside buffer misses
+PAPI_BR_UCN  0x8000002a  No   Unconditional branch instructions
+PAPI_BR_CN   0x8000002b  No   Conditional branch instructions
+PAPI_BR_TKN  0x8000002c  Yes  Conditional branch instructions taken
+PAPI_BR_NTK  0x8000002d  Yes  Conditional branch instructions not taken
+PAPI_BR_MSP  0x8000002e  No   Conditional branch instructions mispredicted
+PAPI_BR_PRC  0x8000002f  Yes  Conditional branch instructions correctly predicted
+PAPI_FMA_INS 0x80000030  Yes  FMA instructions completed
+PAPI_TOT_INS 0x80000032  No   Instructions completed
+PAPI_FP_INS  0x80000034  Yes  Floating point instructions
+PAPI_BR_INS  0x80000037  No   Branch instructions
+PAPI_VEC_INS 0x80000038  No   Vector/SIMD instructions (could include integer)
+PAPI_TOT_CYC 0x8000003b  No   Total cycles
+PAPI_L2_DCH  0x8000003f  No   Level 2 data cache hits
+PAPI_L1_DCA  0x80000040  No   Level 1 data cache accesses
+PAPI_L2_DCR  0x80000044  No   Level 2 data cache reads
+PAPI_L2_ICH  0x8000004a  No   Level 2 instruction cache hits
+PAPI_L2_ICA  0x8000004d  No   Level 2 instruction cache accesses
+PAPI_L2_ICR  0x80000050  No   Level 2 instruction cache reads
+PAPI_L2_TCH  0x80000056  No   Level 2 total cache hits
+PAPI_FML_INS 0x80000061  Yes  Floating point multiply instructions
+PAPI_FAD_INS 0x80000062  Yes  Floating point add instructions
+PAPI_FDV_INS 0x80000063  Yes  Floating point divide instructions
+PAPI_FSQ_INS 0x80000064  Yes  Floating point square root instructions
+PAPI_FP_OPS  0x80000066  No   Floating point operations
+Of 30 available events, 12 are derived.
+
