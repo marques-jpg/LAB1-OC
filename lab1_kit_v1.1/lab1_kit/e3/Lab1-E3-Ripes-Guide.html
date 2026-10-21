@@ -1,0 +1,1648 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 1 E3: Ripes Caches</title>
+<meta name="description" content="Visual guide and Ripes-faithful cache simulator for OC Lab 1, Exercise 3: comparing cache configurations for the RISC-V workload under a 1 KiB data budget.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --bg:#f5f3ee; --surface:#ffffff; --surface-2:#efece5; --surface-3:#e6e2d9;
+  --fg:#1b1d21; --muted:#5c626e; --faint:#8a909b; --line:#dcd7cc; --line-strong:#b9b3a6;
+  --accent:#2347b2; --accent-bg:#e5eaf9; --accent-2:#173a96;
+  --tag:#6d28d9; --tag-bg:#eee6ff;
+  --idx:#1d4ed8; --idx-bg:#e1e9fd;
+  --off:#0f766e; --off-bg:#d8f1ec;
+  --byte:#5f6672; --byte-bg:#e9ebee;
+  --vpn:#c2410c; --vpn-bg:#fde6d6;
+  --ppn:#be185d; --ppn-bg:#fbe2ee;
+  --hit:#15803d; --hit-bg:#d9f3e1;
+  --miss:#c42020; --miss-bg:#fbe0e0;
+  --warn:#9a5b00; --warn-bg:#fcefcf;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100;
+  --shadow: 0 1px 2px rgba(30,25,10,.06), 0 4px 18px rgba(30,25,10,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#111317; --surface:#181b20; --surface-2:#20242a; --surface-3:#2a2f36;
+    --fg:#e6e8ec; --muted:#a0a7b3; --faint:#7c8390; --line:#30353d; --line-strong:#4a515b;
+    --accent:#93abff; --accent-bg:#1d2747; --accent-2:#b7c7ff;
+    --tag:#bba3ff; --tag-bg:#2b2346;
+    --idx:#8bb0ff; --idx-bg:#1b2848;
+    --off:#5cd3c4; --off-bg:#11373a;
+    --byte:#a9b0bb; --byte-bg:#2a2e35;
+    --vpn:#ffa56d; --vpn-bg:#43291a;
+    --ppn:#f68fc2; --ppn-bg:#45192f;
+    --hit:#5fdc8f; --hit-bg:#143820;
+    --miss:#ff8585; --miss-bg:#461d1d;
+    --warn:#f4c24f; --warn-bg:#3b2f12;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 18px rgba(0,0,0,.25);
+  }
+}
+:root[data-theme="dark"]{
+    color-scheme: dark;
+    --bg:#111317; --surface:#181b20; --surface-2:#20242a; --surface-3:#2a2f36;
+    --fg:#e6e8ec; --muted:#a0a7b3; --faint:#7c8390; --line:#30353d; --line-strong:#4a515b;
+    --accent:#93abff; --accent-bg:#1d2747; --accent-2:#b7c7ff;
+    --tag:#bba3ff; --tag-bg:#2b2346;
+    --idx:#8bb0ff; --idx-bg:#1b2848;
+    --off:#5cd3c4; --off-bg:#11373a;
+    --byte:#a9b0bb; --byte-bg:#2a2e35;
+    --vpn:#ffa56d; --vpn-bg:#43291a;
+    --ppn:#f68fc2; --ppn-bg:#45192f;
+    --hit:#5fdc8f; --hit-bg:#143820;
+    --miss:#ff8585; --miss-bg:#461d1d;
+    --warn:#f4c24f; --warn-bg:#3b2f12;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 18px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth; scroll-padding-top:72px}
+body{margin:0; background:var(--bg); color:var(--fg); font-family:var(--sans); font-size:17px; line-height:1.65; -webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+code,kbd,.mono{font-family:var(--mono); font-size:.9em}
+code{background:var(--surface-2); padding:.08em .35em; border-radius:4px}
+pre{font-family:var(--mono); font-size:13.5px; line-height:1.55; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow-x:auto; margin:14px 0}
+pre code{background:none; padding:0; font-size:inherit}
+pre .c{color:var(--faint)} pre .k{color:var(--accent)} pre .h{background:var(--warn-bg); border-radius:3px; padding:0 2px} pre .hm{background:var(--miss-bg); border-radius:3px; padding:0 2px} pre .hh{background:var(--hit-bg); border-radius:3px; padding:0 2px}
+h1,h2,h3,h4{line-height:1.25; margin:0}
+h2{font-size:1.55rem; font-weight:650; margin:56px 0 14px; letter-spacing:-.01em}
+h3{font-size:1.18rem; font-weight:600; margin:36px 0 10px}
+h4{font-size:1rem; font-weight:600; margin:22px 0 6px}
+p{margin:10px 0}
+ul,ol{padding-left:1.3em; margin:8px 0}
+li{margin:3px 0}
+strong{font-weight:600}
+hr{border:0; border-top:1px solid var(--line); margin:40px 0}
+
+/* ---------- layout ---------- */
+.topbar{position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:12px; padding:10px 18px; background:color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-bottom:1px solid var(--line)}
+.topbar .brand{font-weight:700; letter-spacing:-.01em; white-space:nowrap}
+.topbar .brand span{color:var(--accent)}
+.topbar .where{color:var(--muted); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0}
+.btn{font:inherit; font-size:14px; border:1px solid var(--line-strong); background:var(--surface); color:var(--fg); border-radius:8px; padding:6px 12px; cursor:pointer; line-height:1.3}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent); color:var(--surface); border-color:var(--accent)}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.progress{position:absolute; left:0; bottom:-1px; height:2px; background:var(--accent); width:0}
+.wrap{display:grid; grid-template-columns: 250px minmax(0,1fr); gap:40px; max-width:1320px; margin:0 auto; padding:0 24px}
+nav.toc{position:sticky; top:64px; align-self:start; max-height:calc(100vh - 80px); overflow-y:auto; padding:24px 0 40px; font-size:14px}
+nav.toc .lbl{font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 8px}
+nav.toc ol{list-style:none; padding:0; margin:0}
+nav.toc li{margin:0}
+nav.toc a{display:flex; gap:10px; padding:6px 10px; border-radius:8px; color:var(--fg); text-decoration:none; line-height:1.3}
+nav.toc a .n{font-family:var(--mono); color:var(--muted); font-size:12.5px; min-width:20px; padding-top:1px}
+nav.toc a:hover{background:var(--surface-2)}
+nav.toc a.on{background:var(--accent-bg); color:var(--accent-2)}
+nav.toc a.on .n{color:var(--accent)}
+nav.toc .sub{padding-left:30px; display:none}
+nav.toc .sub a{padding:3px 10px; color:var(--muted); font-size:13px}
+nav.toc li.open .sub{display:block}
+main{min-width:0; padding:8px 0 120px; max-width:980px}
+@media (max-width: 1080px){
+  .wrap{grid-template-columns:minmax(0,1fr); padding:0 16px}
+  nav.toc{position:fixed; inset:56px 0 0 0; max-height:none; background:var(--bg); z-index:40; padding:16px; display:none; overflow-y:auto}
+  body.toc-open nav.toc{display:block}
+  #tocBtn{display:inline-block}
+}
+@media (min-width: 1081px){ #tocBtn{display:none} }
+
+/* ---------- hero ---------- */
+.hero{padding:44px 0 10px}
+.hero .kicker{font-family:var(--mono); font-size:13px; color:var(--accent); letter-spacing:.04em}
+.hero h1{font-size:clamp(2rem, 4.2vw, 3.1rem); font-weight:700; letter-spacing:-.025em; margin:8px 0 12px}
+.hero p.lede{font-size:1.12rem; color:var(--muted); max-width:720px}
+.legend-strip{display:flex; flex-wrap:wrap; gap:8px 14px; margin:18px 0 6px; font-size:13.5px}
+.chip{display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border-radius:999px; border:1px solid var(--line); background:var(--surface); font-size:13px; white-space:nowrap}
+.sw{width:12px; height:12px; border-radius:3px; display:inline-block; border:1.5px solid}
+.sw.tag{background:var(--tag-bg); border-color:var(--tag)} .sw.idx{background:var(--idx-bg); border-color:var(--idx)} .sw.off{background:var(--off-bg); border-color:var(--off)} .sw.byte{background:var(--byte-bg); border-color:var(--byte)} .sw.vpn{background:var(--vpn-bg); border-color:var(--vpn)} .sw.ppn{background:var(--ppn-bg); border-color:var(--ppn)} .sw.hit{background:var(--hit-bg); border-color:var(--hit)} .sw.miss{background:var(--miss-bg); border-color:var(--miss)}
+
+/* ---------- chapter ---------- */
+section.chapter{padding-top:30px; margin-top:40px; border-top:1px solid var(--line)}
+.ch-head{display:grid; grid-template-columns:auto 1fr; gap:4px 22px; align-items:end; margin:20px 0 18px}
+.ch-num{font-family:var(--mono); font-size:clamp(3rem,7vw,4.6rem); line-height:.9; font-weight:600; color:var(--accent); letter-spacing:-.04em}
+.ch-head h2{margin:0; font-size:clamp(1.6rem,3.4vw,2.25rem); letter-spacing:-.02em}
+.ch-head .src{grid-column:2; font-size:14px; color:var(--muted)}
+.ch-head .src code{font-size:12.5px}
+.big{border-left:4px solid var(--accent); background:var(--surface); padding:14px 18px; border-radius:0 12px 12px 0; margin:16px 0 22px; box-shadow:var(--shadow)}
+.big b.l{display:block; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--accent); margin-bottom:2px}
+.call{border-radius:12px; padding:12px 16px; margin:16px 0; border:1px solid; font-size:15.5px}
+.call b.l{display:block; font-size:12px; text-transform:uppercase; letter-spacing:.08em; margin-bottom:2px}
+.call.trap{background:var(--warn-bg); border-color:color-mix(in srgb, var(--warn) 35%, transparent)}
+.call.trap b.l{color:var(--warn)}
+.call.note{background:var(--surface-2); border-color:var(--line)}
+.call.note b.l{color:var(--muted)}
+.call.tip{background:var(--hit-bg); border-color:color-mix(in srgb, var(--hit) 30%, transparent)}
+.call.tip b.l{color:var(--hit)}
+.formula{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 18px; margin:16px 0; text-align:center; font-size:1.08rem; box-shadow:var(--shadow); overflow-x:auto}
+.formula .eq{font-family:var(--mono); font-size:1.02rem; white-space:nowrap}
+.formula .why{display:block; font-size:13.5px; color:var(--muted); margin-top:6px; font-family:var(--sans); white-space:normal}
+.frac{display:inline-flex; flex-direction:column; vertical-align:middle; text-align:center; margin:0 .2em}
+.frac>span:first-child{border-bottom:1.5px solid currentColor; padding:0 .3em}
+.frac>span:last-child{padding:0 .3em}
+.cols{display:grid; grid-template-columns:repeat(auto-fit, minmax(260px,1fr)); gap:16px; margin:16px 0}
+.card{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 16px; box-shadow:var(--shadow)}
+.card h4{margin:0 0 6px}
+.card p, .card ul{font-size:15.5px}
+.kv{display:grid; grid-template-columns:auto 1fr; gap:4px 14px; font-size:15px}
+.kv dt{color:var(--muted)} .kv dd{margin:0}
+
+figure.dg-fig{margin:22px 0 26px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px 16px 12px; box-shadow:var(--shadow)}
+figure.dg-fig .inner{overflow-x:auto; -webkit-overflow-scrolling:touch}
+figure.dg-fig figcaption{font-size:14px; color:var(--muted); margin-top:10px; line-height:1.5}
+figure.dg-fig figcaption b{color:var(--fg)}
+svg.dg{display:block; width:100%; height:auto; color:var(--fg); font-family:var(--sans); margin:0 auto}
+svg.dg.mw560{min-width:560px} svg.dg.mw640{min-width:640px} svg.dg.mw720{min-width:720px} svg.dg.mw480{min-width:480px}
+svg.dg text{fill:var(--fg); font-size:13px}
+svg.dg .sm{font-size:11.5px} svg.dg .xs{font-size:10px} svg.dg .lg{font-size:15px} svg.dg .xl{font-size:18px}
+svg.dg .mono{font-family:var(--mono)}
+svg.dg .b{font-weight:600}
+svg.dg .mut{fill:var(--muted)} svg.dg .fnt{fill:var(--faint)}
+svg.dg .box{fill:var(--surface); stroke:var(--fg); stroke-width:1.2}
+svg.dg .box2{fill:var(--surface-2); stroke:var(--line-strong); stroke-width:1}
+svg.dg .box3{fill:var(--surface-3); stroke:var(--line-strong); stroke-width:1}
+svg.dg .boxa{fill:var(--accent-bg); stroke:var(--accent); stroke-width:1.3}
+svg.dg .nofill{fill:none}
+svg.dg .ln{stroke:var(--fg); stroke-width:1.4; fill:none}
+svg.dg .lnm{stroke:var(--muted); stroke-width:1.2; fill:none}
+svg.dg .lnf{stroke:var(--line-strong); stroke-width:1; fill:none}
+svg.dg .lna{stroke:var(--accent); stroke-width:1.8; fill:none}
+svg.dg .lnh{stroke:var(--hit); stroke-width:1.8; fill:none}
+svg.dg .lnx{stroke:var(--miss); stroke-width:1.8; fill:none}
+svg.dg .lnw{stroke:var(--warn); stroke-width:1.8; fill:none}
+svg.dg .lnv{stroke:var(--vpn); stroke-width:1.6; fill:none}
+svg.dg .lnp{stroke:var(--ppn); stroke-width:1.6; fill:none}
+svg.dg .lnt{stroke:var(--tag); stroke-width:1.6; fill:none}
+svg.dg .lni{stroke:var(--idx); stroke-width:1.6; fill:none}
+svg.dg .lno{stroke:var(--off); stroke-width:1.6; fill:none}
+svg.dg .dash{stroke-dasharray:5 4}
+svg.dg .dot{stroke-dasharray:2 3}
+svg.dg .ar{marker-end:url(#ah)} svg.dg .arm{marker-end:url(#ahm)} svg.dg .ara{marker-end:url(#aha)} svg.dg .arh{marker-end:url(#ahh)} svg.dg .arx{marker-end:url(#ahx)} svg.dg .arv{marker-end:url(#ahv)} svg.dg .arp{marker-end:url(#ahp)} svg.dg .art{marker-end:url(#aht)} svg.dg .ari{marker-end:url(#ahi)} svg.dg .aro{marker-end:url(#aho)} svg.dg .arw{marker-end:url(#ahw)}
+svg.dg .ar2{marker-start:url(#ah); marker-end:url(#ah)}
+svg.dg .f-tag{fill:var(--tag-bg); stroke:var(--tag); stroke-width:1.3}
+svg.dg .f-idx{fill:var(--idx-bg); stroke:var(--idx); stroke-width:1.3}
+svg.dg .f-off{fill:var(--off-bg); stroke:var(--off); stroke-width:1.3}
+svg.dg .f-byte{fill:var(--byte-bg); stroke:var(--byte); stroke-width:1.3}
+svg.dg .f-vpn{fill:var(--vpn-bg); stroke:var(--vpn); stroke-width:1.3}
+svg.dg .f-ppn{fill:var(--ppn-bg); stroke:var(--ppn); stroke-width:1.3}
+svg.dg .f-hit{fill:var(--hit-bg); stroke:var(--hit); stroke-width:1.3}
+svg.dg .f-miss{fill:var(--miss-bg); stroke:var(--miss); stroke-width:1.3}
+svg.dg .f-warn{fill:var(--warn-bg); stroke:var(--warn); stroke-width:1.3}
+svg.dg .f-acc{fill:var(--accent-bg); stroke:var(--accent); stroke-width:1.3}
+svg.dg .c-tag{fill:var(--tag)} svg.dg .c-idx{fill:var(--idx)} svg.dg .c-off{fill:var(--off)} svg.dg .c-byte{fill:var(--byte)} svg.dg .c-vpn{fill:var(--vpn)} svg.dg .c-ppn{fill:var(--ppn)} svg.dg .c-hit{fill:var(--hit)} svg.dg .c-miss{fill:var(--miss)} svg.dg .c-warn{fill:var(--warn)} svg.dg .c-acc{fill:var(--accent)}
+svg.dg .solid-acc{fill:var(--accent); stroke:none} svg.dg .solid-fg{fill:var(--fg)} svg.dg .solid-mut{fill:var(--muted)}
+svg.dg .s1{fill:var(--s1)} svg.dg .s2{fill:var(--s2)} svg.dg .s3{fill:var(--s3)} svg.dg .s4{fill:var(--s4)}
+svg.dg .ls1{stroke:var(--s1); stroke-width:2; fill:none} svg.dg .ls2{stroke:var(--s2); stroke-width:2; fill:none} svg.dg .ls3{stroke:var(--s3); stroke-width:2; fill:none} svg.dg .ls4{stroke:var(--s4); stroke-width:2; fill:none}
+svg.dg .grid{stroke:var(--line); stroke-width:1}
+svg.dg .ax{stroke:var(--line-strong); stroke-width:1}
+.mk{fill:var(--fg)} .mkm{fill:var(--muted)} .mka{fill:var(--accent)} .mkh{fill:var(--hit)} .mkx{fill:var(--miss)} .mkv{fill:var(--vpn)} .mkp{fill:var(--ppn)} .mkt{fill:var(--tag)} .mki{fill:var(--idx)} .mko{fill:var(--off)} .mkw{fill:var(--warn)}
+
+/* ---------- bitfield (rendered by JS from data-f) ---------- */
+.bf{margin:14px 0 6px; font-family:var(--mono)}
+.bf .bf-row{display:flex; position:relative; border-radius:8px; overflow:visible}
+.bf .bf-f{position:relative; min-width:30px; border:1.5px solid; margin-right:-1.5px; padding:7px 3px 6px; text-align:center; font-size:12.5px; font-weight:500; line-height:1.2; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.bf .bf-f:first-child{border-radius:8px 0 0 8px} .bf .bf-f:last-child{border-radius:0 8px 8px 0; margin-right:0}
+.bf .bf-f small{display:block; font-size:10.5px; opacity:.85; font-weight:400}
+.bf .bf-pos{display:flex; font-size:10.5px; color:var(--muted); margin-bottom:2px}
+.bf .bf-pos span{display:flex; justify-content:space-between; min-width:30px; padding:0 3px}
+.bf .bf-cap{font-family:var(--sans); font-size:13px; color:var(--muted); margin-bottom:4px}
+.t-tag{background:var(--tag-bg); border-color:var(--tag)!important; color:var(--tag)}
+.t-idx{background:var(--idx-bg); border-color:var(--idx)!important; color:var(--idx)}
+.t-off{background:var(--off-bg); border-color:var(--off)!important; color:var(--off)}
+.t-byte{background:var(--byte-bg); border-color:var(--byte)!important; color:var(--byte)}
+.t-vpn{background:var(--vpn-bg); border-color:var(--vpn)!important; color:var(--vpn)}
+.t-ppn{background:var(--ppn-bg); border-color:var(--ppn)!important; color:var(--ppn)}
+.t-hit{background:var(--hit-bg); border-color:var(--hit)!important; color:var(--hit)}
+.t-miss{background:var(--miss-bg); border-color:var(--miss)!important; color:var(--miss)}
+.t-acc{background:var(--accent-bg); border-color:var(--accent)!important; color:var(--accent)}
+.t-warn{background:var(--warn-bg); border-color:var(--warn)!important; color:var(--warn)}
+/* instruction field roles */
+.t-op{background:var(--byte-bg); border-color:var(--byte)!important; color:var(--byte)}
+.t-rd{background:var(--vpn-bg); border-color:var(--vpn)!important; color:var(--vpn)}
+.t-rs1{background:var(--idx-bg); border-color:var(--idx)!important; color:var(--idx)}
+.t-rs2{background:var(--tag-bg); border-color:var(--tag)!important; color:var(--tag)}
+.t-fn{background:var(--off-bg); border-color:var(--off)!important; color:var(--off)}
+.t-imm{background:var(--ppn-bg); border-color:var(--ppn)!important; color:var(--ppn)}
+
+/* ---------- bits row (CSS) ---------- */
+.bits{display:flex; flex-wrap:nowrap; gap:2px; font-family:var(--mono); font-size:13px; align-items:center}
+.bits .b{width:17px; flex:0 0 17px; height:23px; display:inline-flex; align-items:center; justify-content:center; border-radius:4px; background:var(--surface-2); border:1px solid var(--line)}
+.bits .b.on{background:var(--accent-bg); border-color:var(--accent); color:var(--accent-2); font-weight:600}
+.bits .gap{width:6px}
+.bits .lab{width:64px; flex:0 0 64px; white-space:nowrap; color:var(--muted); font-size:12.5px}
+
+/* ---------- tables ---------- */
+.tbl-wrap{overflow-x:auto; margin:14px 0; border-radius:12px; border:1px solid var(--line); background:var(--surface); box-shadow:var(--shadow)}
+table.data{border-collapse:collapse; width:100%; font-size:14.5px}
+table.data th, table.data td{padding:7px 12px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top}
+table.data thead th{background:var(--surface-2); font-weight:600; font-size:13px; white-space:nowrap}
+table.data tr:last-child td{border-bottom:0}
+table.data td.num, table.data th.num{text-align:right; font-variant-numeric:tabular-nums}
+table.data .mono{font-size:13px}
+.pill{display:inline-block; padding:0 8px; border-radius:999px; font-size:12.5px; font-weight:600; line-height:1.6}
+.pill.hit{background:var(--hit-bg); color:var(--hit)} .pill.miss{background:var(--miss-bg); color:var(--miss)} .pill.warn{background:var(--warn-bg); color:var(--warn)} .pill.mut{background:var(--surface-2); color:var(--muted)} .pill.acc{background:var(--accent-bg); color:var(--accent)}
+
+/* ---------- widgets ---------- */
+.widget{background:var(--surface); border:1.5px solid var(--accent); border-radius:16px; padding:16px 18px 18px; margin:26px 0; box-shadow:var(--shadow)}
+.widget>.w-h{display:flex; align-items:center; gap:10px; margin-bottom:6px}
+.widget>.w-h .badge{font-size:11px; text-transform:uppercase; letter-spacing:.08em; background:var(--accent); color:var(--surface); padding:2px 8px; border-radius:6px; font-weight:600}
+.widget>.w-h h4{margin:0; font-size:1.05rem}
+.widget .w-sub{font-size:14.5px; color:var(--muted); margin:0 0 12px}
+.ctrls{display:flex; flex-wrap:wrap; gap:10px 14px; align-items:end; margin:8px 0 12px}
+.ctrls label{display:flex; flex-direction:column; gap:3px; font-size:12.5px; color:var(--muted)}
+.ctrls input[type=text], .ctrls input[type=number], .ctrls select{font:inherit; font-size:14.5px; color:var(--fg); background:var(--bg); border:1px solid var(--line-strong); border-radius:8px; padding:6px 9px; min-width:0}
+.ctrls input[type=text].wide{width:min(420px, 80vw)}
+.ctrls input[type=number]{width:110px}
+.ctrls input[type=range]{width:180px; accent-color:var(--accent)}
+.ctrls .btns{display:flex; gap:8px; flex-wrap:wrap}
+.presets{display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 10px}
+.presets .btn{font-size:12.5px; padding:4px 10px; border-radius:999px}
+.out{font-size:15px}
+.stat-row{display:flex; flex-wrap:wrap; gap:10px; margin:10px 0}
+.stat{background:var(--surface-2); border-radius:10px; padding:8px 14px; min-width:110px}
+.stat .v{font-family:var(--mono); font-size:1.35rem; font-weight:600; line-height:1.2}
+.stat .k{font-size:12px; color:var(--muted)}
+.stat.hit .v{color:var(--hit)} .stat.miss .v{color:var(--miss)}
+.sim-grid{display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:16px}
+@media (max-width:760px){ .sim-grid{grid-template-columns:minmax(0,1fr)} }
+.cache-tbl td, .cache-tbl th{font-family:var(--mono); font-size:13px; padding:5px 8px}
+.cache-tbl tr.cur td{background:var(--accent-bg)}
+.cache-tbl td.flash-hit{background:var(--hit-bg)!important; color:var(--hit); font-weight:600}
+.cache-tbl td.flash-miss{background:var(--miss-bg)!important; color:var(--miss); font-weight:600}
+.cache-tbl td.setcell{color:var(--idx); font-weight:600}
+.cache-tbl td.inv{color:var(--faint)}
+.addr-split{font-family:var(--mono); font-size:16px; letter-spacing:.06em; margin:6px 0}
+.addr-split span{padding:2px 3px; border-radius:4px}
+.addr-split .tg{background:var(--tag-bg); color:var(--tag)} .addr-split .ix{background:var(--idx-bg); color:var(--idx)} .addr-split .of{background:var(--off-bg); color:var(--off)} .addr-split .by{background:var(--byte-bg); color:var(--byte)} .addr-split .vp{background:var(--vpn-bg); color:var(--vpn)} .addr-split .pp{background:var(--ppn-bg); color:var(--ppn)}
+.log{max-height:280px; overflow-y:auto}
+.msg{font-size:15px; padding:8px 12px; border-radius:10px; background:var(--surface-2); margin:8px 0}
+.msg.hit{background:var(--hit-bg)} .msg.miss{background:var(--miss-bg)} .msg.warn{background:var(--warn-bg)}
+
+/* step lists */
+ol.steps{counter-reset:s; list-style:none; padding:0}
+ol.steps>li{counter-increment:s; position:relative; padding-left:38px; margin:10px 0}
+ol.steps>li::before{content:counter(s); position:absolute; left:0; top:1px; width:26px; height:26px; border-radius:50%; background:var(--accent-bg); color:var(--accent); font-family:var(--mono); font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:center}
+
+/* hover-highlight helpers for interactive svgs */
+svg.dg .hl-path{transition:opacity .2s, stroke .2s}
+svg.dg.dim .node{opacity:.35}
+svg.dg.dim .node.on{opacity:1}
+svg.dg.dim .edge{opacity:.15}
+svg.dg.dim .edge.on{opacity:1}
+tr.pick{cursor:pointer}
+tr.pick:hover td{background:var(--surface-2)}
+tr.pick.sel td{background:var(--accent-bg)}
+
+/* registers */
+.regs{display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:6px; margin:14px 0 8px}
+@media (max-width:640px){ .regs{grid-template-columns:repeat(4,minmax(0,1fr))} }
+.reg{border:1.5px solid; border-radius:8px; padding:5px 2px; text-align:center; font-family:var(--mono); line-height:1.2}
+.reg b{display:block; font-size:12px; font-weight:500; opacity:.8} .reg span{font-size:13.5px; font-weight:600}
+.r-zero{background:var(--byte-bg); border-color:var(--byte); color:var(--byte)}
+.r-ra{background:var(--vpn-bg); border-color:var(--vpn); color:var(--vpn)}
+.r-sp{background:var(--idx-bg); border-color:var(--idx); color:var(--idx)}
+.r-st{background:var(--surface-3); border-color:var(--line-strong); color:var(--muted)}
+.r-t{background:var(--off-bg); border-color:var(--off); color:var(--off)}
+.r-s{background:var(--tag-bg); border-color:var(--tag); color:var(--tag)}
+.r-a{background:var(--ppn-bg); border-color:var(--ppn); color:var(--ppn)}
+/* instruction format list */
+.formats{margin:10px 0 16px}
+.fmt{display:grid; grid-template-columns:200px minmax(0,1fr); gap:14px; align-items:end; padding:4px 0; border-bottom:1px dashed var(--line)}
+.fmt:last-child{border-bottom:0}
+.fmt .bf{margin:6px 0}
+.fmt-n{padding-bottom:8px}
+.fmt-n b{font-family:var(--mono); font-size:22px; color:var(--accent); display:block; line-height:1}
+.fmt-n span{font-size:12.5px; color:var(--muted); display:block; line-height:1.35; margin-top:2px}
+.fmt-n code{font-size:11px; background:none; padding:0}
+@media (max-width:700px){ .fmt{grid-template-columns:minmax(0,1fr); gap:0} .fmt-n{padding-bottom:0; display:flex; gap:10px; align-items:baseline} }
+.bf .bf-pos i{font-style:normal}
+.bitrows{overflow-x:auto; padding-bottom:2px}
+/* place values */
+.place{display:flex; gap:4px; margin:8px 0}
+.place .pv{display:flex; flex-direction:column; align-items:center; gap:2px; font-family:var(--mono)}
+.place .pv span{font-size:11px; color:var(--muted)}
+.place .pv b{width:34px; height:34px; display:flex; align-items:center; justify-content:center; border-radius:6px; background:var(--surface-2); border:1px solid var(--line); font-weight:500}
+.place .pv b.on{background:var(--accent-bg); border-color:var(--accent); color:var(--accent-2); font-weight:700}
+.ladder{font-size:14px; line-height:1.9}
+/* data bars in tables */
+table.databars td i{display:block; height:6px; width:var(--w); background:var(--s1); border-radius:3px; margin:4px 0 3px}
+table.databars td{font-variant-numeric:tabular-nums; font-family:var(--mono); font-size:13px}
+table.databars td:first-child{font-family:var(--sans); font-size:14px}
+/* stacked bars (widgets) */
+.sbar{display:grid; grid-template-columns:76px minmax(0,1fr) 64px; gap:10px; align-items:center; margin:8px 0}
+.sbar-lab{font-size:13px; color:var(--muted); text-align:right}
+.sbar-track{display:flex; gap:2px; height:30px; background:var(--surface-2); border-radius:6px; overflow:hidden}
+.sbar-seg{height:100%; display:flex; align-items:center; padding:0 6px; font-size:12px; overflow:hidden; white-space:nowrap; min-width:0; border-radius:4px}
+.sbar-seg span{overflow:hidden; text-overflow:ellipsis}
+.sbar-v{font-weight:600; font-size:15px}
+.seg-acc{background:var(--accent-bg); box-shadow:inset 0 0 0 1.5px var(--accent); color:var(--accent-2)}
+.seg-mut{background:var(--surface-3); color:var(--muted)}
+.seg-tag{background:var(--tag-bg); box-shadow:inset 0 0 0 1.5px var(--tag); color:var(--tag)}
+.seg-vpn{background:var(--vpn-bg); box-shadow:inset 0 0 0 1.5px var(--vpn); color:var(--vpn)}
+.seg-off{background:var(--off-bg); box-shadow:inset 0 0 0 1.5px var(--off); color:var(--off)}
+/* traversal visualizer */
+.tv-grid{display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:3px; max-width:400px}
+.tv-c{aspect-ratio:1; display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:10.5px; color:var(--faint); background:var(--surface-2); border:1px solid var(--line); border-radius:4px; transition:background .15s}
+.tv-c.h{background:var(--hit-bg); border-color:var(--hit); color:var(--hit)}
+.tv-c.m{background:var(--miss-bg); border-color:var(--miss); color:var(--miss)}
+.tv-c.cur{outline:2.5px solid var(--accent); outline-offset:1px}
+.tv-mem{display:flex; flex-wrap:wrap; gap:5px}
+.tv-line{display:flex; gap:1px; padding:2px; border-radius:5px; border:1.5px solid transparent}
+.tv-line.in{border-color:var(--accent); background:var(--accent-bg)}
+.tv-line i{width:12px; height:16px; border-radius:2px; background:var(--surface-3)}
+.tv-line i.h{background:var(--hit)} .tv-line i.m{background:var(--miss)}
+.tv-line i.cur{outline:2px solid var(--fg)}
+/* cheat sheet */
+.cheat{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px}
+ul.fl{list-style:none; padding:0; margin:0}
+ul.fl li{padding:5px 0; border-bottom:1px dashed var(--line); font-size:14px}
+ul.fl li:last-child{border-bottom:0}
+ul.fl code{background:none; padding:0; font-size:13px}
+table.gloss td:nth-child(2){color:var(--accent-2); font-weight:500}
+table.gloss td:nth-child(3){color:var(--muted); font-size:13.5px}
+svg.dg .node, svg.dg .edge{transition:opacity .25s}
+.toc-foot{margin-top:18px; font-size:12.5px; color:var(--muted); padding:0 10px}
+footer{color:var(--muted); font-size:14px; padding:30px 0 60px; border-top:1px solid var(--line); margin-top:60px}
+.sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.center{text-align:center}
+.nowrap{white-space:nowrap}
+@media print{ .topbar, nav.toc, .widget{display:none!important} .wrap{display:block} figure.dg-fig{break-inside:avoid} }
+@media (max-width:600px){
+  body{font-size:16px}
+  .topbar .where{visibility:hidden}
+  .formula .eq{white-space:normal}
+  .ch-head{grid-template-columns:1fr} .ch-head .src{grid-column:1}
+  figure.dg-fig{padding:12px 10px 10px; margin-left:-4px; margin-right:-4px}
+}
+</style>
+<style>
+:root{ --A:#2a78d6; --B:#eb6834; --C:#6250d6; --D:#c98500; --A-bg:#e2ecfb; --B-bg:#fde5d9; --C-bg:#eae7fb; --D-bg:#fbefcf; }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --A:#4f95ee; --B:#ec6c3a; --C:#9d93ef; --D:#e0a20e; --A-bg:#1a2a46; --B-bg:#42241a; --C-bg:#29254f; --D-bg:#3b2e10; } }
+:root[data-theme="dark"]{ --A:#4f95ee; --B:#ec6c3a; --C:#9d93ef; --D:#e0a20e; --A-bg:#1a2a46; --B-bg:#42241a; --C-bg:#29254f; --D-bg:#3b2e10; }
+svg.dg .fa{fill:var(--A-bg); stroke:var(--A); stroke-width:1.3} svg.dg .fb{fill:var(--B-bg); stroke:var(--B); stroke-width:1.3}
+svg.dg .fc{fill:var(--C-bg); stroke:var(--C); stroke-width:1.3} svg.dg .fd{fill:var(--D-bg); stroke:var(--D); stroke-width:1.3}
+svg.dg .sa{fill:var(--A)} svg.dg .sb{fill:var(--B)} svg.dg .sc{fill:var(--C)} svg.dg .sd{fill:var(--D)}
+svg.dg .ta{fill:var(--A)} svg.dg .tb{fill:var(--B)} svg.dg .tc{fill:var(--C)} svg.dg .td{fill:var(--D)}
+.sw.A{background:var(--A-bg); border-color:var(--A)} .sw.B{background:var(--B-bg); border-color:var(--B)} .sw.C{background:var(--C-bg); border-color:var(--C)} .sw.D{background:var(--D-bg); border-color:var(--D)}
+.ar-a{color:var(--A); font-weight:600} .ar-b{color:var(--B); font-weight:600} .ar-c{color:var(--C); font-weight:600} .ar-d{color:var(--D); font-weight:600}
+.flowcards{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:16px 0}
+@media (max-width:760px){ .flowcards{grid-template-columns:minmax(0,1fr)} }
+.flowcards .card{position:relative}
+.flowcards .q{font-family:var(--mono); font-size:13px; color:var(--surface); background:var(--accent); border-radius:6px; padding:1px 8px; display:inline-block; margin-bottom:6px}
+.flowcards .rec{margin-top:8px; display:flex; flex-wrap:wrap; gap:5px}
+.flowcards .rec span{font-size:12px; background:var(--surface-2); border:1px solid var(--line); border-radius:999px; padding:1px 8px}
+.cfg-row{display:flex; flex-wrap:wrap; gap:10px 14px; align-items:end}
+.meter{height:12px; border-radius:6px; background:var(--surface-2); overflow:hidden; position:relative; margin:4px 0 2px}
+.meter i{display:block; height:100%; background:var(--accent)}
+.meter.over i{background:var(--miss)}
+.lanes-wrap{overflow-x:auto}
+.cview{max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:10px; background:var(--surface)}
+.cset{display:flex; align-items:stretch; gap:6px; padding:5px 8px; border-bottom:1px solid var(--line)}
+.cset:last-child{border-bottom:0}
+.cset.cur{background:var(--accent-bg)}
+.cset .sidx{font-family:var(--mono); font-size:12px; color:var(--muted); min-width:54px; padding-top:4px}
+.cset .ways{display:flex; flex-wrap:wrap; gap:4px}
+.wchip{font-family:var(--mono); font-size:11px; border:1.5px solid var(--line-strong); border-radius:6px; padding:2px 6px; min-width:88px; background:var(--surface-2); line-height:1.35}
+.wchip.inv{color:var(--faint); border-style:dashed}
+.wchip.a{background:var(--A-bg); border-color:var(--A)} .wchip.b{background:var(--B-bg); border-color:var(--B)} .wchip.c{background:var(--C-bg); border-color:var(--C)} .wchip.d{background:var(--D-bg); border-color:var(--D)} .wchip.o{background:var(--surface-3)}
+.wchip.hit{box-shadow:0 0 0 2.5px var(--hit)} .wchip.miss{box-shadow:0 0 0 2.5px var(--miss)}
+.wchip .dty{color:var(--miss); font-weight:700}
+.wchip .lru{color:var(--muted)}
+.nb td, .nb th{font-family:var(--mono); font-size:13px; white-space:nowrap}
+.nb tr.best td{background:var(--hit-bg)}
+.nb td.del{cursor:pointer; color:var(--miss)}
+.checks{list-style:none; padding:0; margin:8px 0}
+.checks li{padding:3px 0 3px 28px; position:relative; font-size:15px}
+.checks li::before{position:absolute; left:0; top:2px; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700}
+.checks li.ok::before{content:"✓"; background:var(--hit-bg); color:var(--hit)}
+.checks li.no::before{content:"!"; background:var(--warn-bg); color:var(--warn)}
+textarea.asm{width:100%; min-height:150px; font-family:var(--mono); font-size:12.5px; background:var(--bg); color:var(--fg); border:1px solid var(--line-strong); border-radius:8px; padding:8px}
+.tabs{display:flex; gap:6px; flex-wrap:wrap; margin:6px 0}
+.tabs .btn.on{background:var(--accent); color:var(--surface); border-color:var(--accent)}
+.kbd{font-family:var(--mono); font-size:12.5px; border:1px solid var(--line-strong); border-bottom-width:2px; border-radius:5px; padding:0 6px; background:var(--surface)}
+.vtable td:first-child{white-space:nowrap}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mkm" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mka" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ahh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mkh" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ahx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mkx" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ahv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="mkv" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="mkp" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="mkt" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ahi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="mki" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="mko" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="mkw" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+</svg>
+<header class="topbar">
+  <button class="btn" id="tocBtn" aria-controls="toc" aria-expanded="false">☰ Contents</button>
+  <div class="brand">Lab 1 · <span>E3 Ripes</span></div>
+  <div class="where" id="where">Exploring cache design with Ripes</div>
+  <button class="btn" id="themeBtn" title="Toggle light / dark">◐ Theme</button>
+  <div class="progress" id="progress"></div>
+</header>
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Contents">
+  <p class="lbl">Exercise 3</p>
+  <ol>
+    <li><a href="#task"><span class="n">00</span><span>The task at a glance</span></a></li>
+    <li><a href="#ripes"><span class="n">01</span><span>Ripes, step by step</span></a></li>
+    <li><a href="#workload"><span class="n">02</span><span>The workload, drawn</span></a></li>
+    <li><a href="#mapping"><span class="n">03</span><span>S, A, W and the address</span></a></li>
+    <li><a href="#space"><span class="n">04</span><span>The 1 KiB design space</span></a></li>
+    <li><a href="#effects"><span class="n">05</span><span>Locality, conflicts, capacity</span></a></li>
+    <li><a href="#writebacks"><span class="n">06</span><span>What counts as a writeback</span></a></li>
+    <li><a href="#sim"><span class="n">07</span><span>Ripes-faithful simulator</span></a></li>
+    <li><a href="#notebook"><span class="n">08</span><span>Your results table (b)</span></a></li>
+    <li><a href="#justify"><span class="n">09</span><span>Justifying your choice (c)</span></a></li>
+    <li><a href="#checklist"><span class="n">✓</span><span>Submission checklist</span></a></li>
+  </ol>
+  <p class="toc-foot">Based on the Lab 1 handout (section 4) and the Ripes cache simulator source code (<code>cachesim.cpp</code>).</p>
+</nav>
+<main id="main">
+<section class="hero" id="top">
+  <div class="kicker">OC · LAB 1 · EXERCISE 3 (HANDOUT SECTION 4)</div>
+  <h1>Cache design in Ripes, drawn out.</h1>
+  <p class="lede">Everything Exercise 3 needs, in one place: how to drive Ripes, what the workload actually does to the data cache, why some configurations miss far more than others, and a simulator that reproduces Ripes' counting so you can predict, check and explain every number in your tables.</p>
+  <div class="legend-strip" aria-label="Colour code">
+    <span class="chip"><i class="sw A"></i>array a</span>
+    <span class="chip"><i class="sw B"></i>array b</span>
+    <span class="chip"><i class="sw C"></i>array c</span>
+    <span class="chip"><i class="sw D"></i>array d</span>
+    <span class="chip"><i class="sw hit"></i>hit</span>
+    <span class="chip"><i class="sw miss"></i>miss</span>
+    <span class="chip"><i class="sw tag"></i>tag</span>
+    <span class="chip"><i class="sw idx"></i>set index</span>
+    <span class="chip"><i class="sw off"></i>word in line</span>
+  </div>
+</section>
+
+<!-- ================================================================== -->
+<section class="chapter" id="task">
+  <div class="ch-head"><div class="ch-num">00</div><h2>The task at a glance</h2><div class="src">Handout §4.3 · questions (a), (b), (c)</div></div>
+  <div class="flowcards">
+    <div class="card"><span class="q">(a)</span><h4>Compare the 3 presets</h4>
+      <p class="small">Run the workload once with each built-in preset of the <b>data</b> cache.</p>
+      <div class="rec"><span>preset name</span><span>S</span><span>A</span><span>W</span><span>capacity C</span><span>write-hit policy</span><span>write-miss policy</span><span>replacement</span><span>hits</span><span>misses</span><span>writebacks</span><span>hit rate</span></div></div>
+    <div class="card"><span class="q">(b)</span><h4>Pick a design under 1 KiB</h4>
+      <p class="small">Write-back + write-allocate + LRU, powers of two, <b>S·A·W·32 ≤ 8192 bits</b>. Test <b>≥ 6</b> configs: direct-mapped <i>and</i> set-associative, <b>≥ 3</b> line sizes, full budget when comparing associativity and line size.</p>
+      <div class="rec"><span>table: S A W C hits misses writebacks hit rate</span><span>fewest misses (+ ties)</span><span>screenshot</span></div></div>
+    <div class="card"><span class="q">(c)</span><h4>Justify it</h4>
+      <p class="small">Explain why your pick beat at least one alternative, using the workload's access pattern and <b>spatial locality, conflicts or capacity</b>. Then: would it be best for <i>every</i> program with the same total array size?</p>
+      <div class="rec"><span>access pattern</span><span>evidence from your table</span><span>generalisation</span></div></div>
+  </div>
+  <figure class="dg-fig">
+    <div class="inner">
+    <svg class="dg mw640" viewBox="0 0 900 150" role="img" aria-label="The measurement loop for every configuration: configure the data cache, reset the simulation so the cache is empty and statistics are zero, run the whole program once, then record hits, misses, writebacks and hit rate.">
+      <rect class="f-acc" x="20" y="40" width="170" height="56" rx="10"/><text x="105" y="64" text-anchor="middle" class="sm b">① configure</text><text x="105" y="82" text-anchor="middle" class="xs">data cache only</text>
+      <rect class="f-warn" x="250" y="40" width="170" height="56" rx="10"/><text x="335" y="64" text-anchor="middle" class="sm b">② reset ⟲</text><text x="335" y="82" text-anchor="middle" class="xs">empty cache, zero stats</text>
+      <rect class="f-off" x="480" y="40" width="170" height="56" rx="10"/><text x="565" y="64" text-anchor="middle" class="sm b">③ run to the end</text><text x="565" y="82" text-anchor="middle" class="xs">both loops, once</text>
+      <rect class="f-hit" x="710" y="40" width="170" height="56" rx="10"/><text x="795" y="64" text-anchor="middle" class="sm b">④ record</text><text x="795" y="82" text-anchor="middle" class="xs">hits · misses · writebacks</text>
+      <line class="ln ar" x1="192" y1="68" x2="246" y2="68"/><line class="ln ar" x1="422" y1="68" x2="476" y2="68"/><line class="ln ar" x1="652" y1="68" x2="706" y2="68"/>
+      <path class="lnm dash arm" d="M795,98 L795,126 L105,126 L105,100"/><text x="450" y="142" text-anchor="middle" class="xs mut">repeat for every configuration · no warm-up run · never compare cycle counts</text>
+    </svg>
+    </div>
+    <figcaption><b>One rule above all: compare statistics, not time.</b> Ripes does not model cache latency, so its cycle count is the same for every configuration. Only hits, misses and writebacks tell the configurations apart.</figcaption>
+  </figure>
+</section>
+
+<!-- ================================================================== -->
+<section class="chapter" id="ripes">
+  <div class="ch-head"><div class="ch-num">01</div><h2>Ripes, step by step</h2><div class="src">Handout §4.2 · Ripes cache view</div></div>
+  <figure class="dg-fig">
+    <div class="inner">
+    <svg class="dg mw720" viewBox="0 0 900 170" role="img" aria-label="Eight steps: load workload.asm, select the RISC-V 32-bit single-cycle processor, open the Cache tab and the data cache, configure the cache, reset, run to the end, read the statistics, and take a screenshot for the selected configuration.">
+      <g class="sm">
+      <circle class="solid-acc" cx="60" cy="40" r="16"/><text x="60" y="45" text-anchor="middle" class="b" style="fill:var(--surface)">1</text>
+      <circle class="solid-acc" cx="170" cy="40" r="16"/><text x="170" y="45" text-anchor="middle" class="b" style="fill:var(--surface)">2</text>
+      <circle class="solid-acc" cx="280" cy="40" r="16"/><text x="280" y="45" text-anchor="middle" class="b" style="fill:var(--surface)">3</text>
+      <circle class="solid-acc" cx="390" cy="40" r="16"/><text x="390" y="45" text-anchor="middle" class="b" style="fill:var(--surface)">4</text>
+      <circle class="solid-acc" cx="500" cy="40" r="16"/><text x="500" y="45" text-anchor="middle" class="b" style="fill:var(--surface)">5</text>
+      <circle class="solid-acc" cx="610" cy="40" r="16"/><text x="610" y="45" text-anchor="middle" class="b" style="fill:var(--surface)">6</text>
+      <circle class="solid-acc" cx="720" cy="40" r="16"/><text x="720" y="45" text-anchor="middle" class="b" style="fill:var(--surface)">7</text>
+      <circle class="solid-acc" cx="830" cy="40" r="16"/><text x="830" y="45" text-anchor="middle" class="b" style="fill:var(--surface)">8</text>
+      </g>
+      <line class="lnf" x1="76" y1="40" x2="154" y2="40"/><line class="lnf" x1="186" y1="40" x2="264" y2="40"/><line class="lnf" x1="296" y1="40" x2="374" y2="40"/><line class="lnf" x1="406" y1="40" x2="484" y2="40"/><line class="lnf" x1="516" y1="40" x2="594" y2="40"/><line class="lnf" x1="626" y1="40" x2="704" y2="40"/><line class="lnf" x1="736" y1="40" x2="814" y2="40"/>
+      <g class="xs" text-anchor="middle">
+        <text x="60" y="78" class="b">Load</text><text x="60" y="94">workload.asm</text><text x="60" y="110" class="mut">assembles,</text><text x="60" y="124" class="mut">no errors</text>
+        <text x="170" y="78" class="b">Processor</text><text x="170" y="94">RISC-V 32-bit</text><text x="170" y="110">single-cycle</text>
+        <text x="280" y="78" class="b">Cache tab</text><text x="280" y="94">data cache</text><text x="280" y="110" class="mut">(leave I-cache</text><text x="280" y="124" class="mut">as it is)</text>
+        <text x="390" y="78" class="b">Configure</text><text x="390" y="94">preset, or sets,</text><text x="390" y="110">words, ways,</text><text x="390" y="124">3 policies</text>
+        <text x="500" y="78" class="b">Reset ⟲</text><text x="500" y="94">empty cache,</text><text x="500" y="110">zero stats</text>
+        <text x="610" y="78" class="b">Run ▶▶</text><text x="610" y="94">until the</text><text x="610" y="110">program ends</text>
+        <text x="720" y="78" class="b">Read</text><text x="720" y="94">Statistics:</text><text x="720" y="110">Hits · Misses ·</text><text x="720" y="124">Writebacks · Hit rate</text>
+        <text x="830" y="78" class="b">Screenshot</text><text x="830" y="94">config + stats</text><text x="830" y="110" class="mut">(selected design</text><text x="830" y="124" class="mut">in question b)</text>
+      </g>
+      <text x="450" y="160" text-anchor="middle" class="xs mut">Also record the Ripes version you used (it's in the About dialog).</text>
+    </svg>
+    </div>
+  </figure>
+
+  <div class="cols" style="align-items:start">
+    <figure class="dg-fig" style="margin:0">
+      <svg class="dg" viewBox="0 0 440 330" role="img" aria-label="Schematic of the Ripes cache configuration panel: a preset menu; spin boxes for 2 to the N sets, 2 to the N words per line and ways; menus for write-hit, write-miss and replacement policies; and a statistics area with hits, misses, writebacks, hit rate and size in bits.">
+        <rect class="box" x="10" y="10" width="420" height="310" rx="10"/>
+        <text x="24" y="34" class="sm b">Cache configuration:</text>
+        <text x="24" y="62" class="xs">Preset:</text><rect class="box2" x="80" y="48" width="290" height="22" rx="4"/><text x="88" y="63" class="xs">32-entry 4-word direct-mapped</text><text x="360" y="63" class="xs" text-anchor="end">▾</text>
+        <rect class="f-idx" x="24" y="84" width="190" height="26" rx="5"/><text x="32" y="101" class="xs b c-idx">2ᴺ Sets:</text><rect class="box" x="160" y="88" width="46" height="18" rx="3"/><text x="183" y="101" text-anchor="middle" class="xs mono">5</text>
+        <rect class="f-off" x="24" y="116" width="190" height="26" rx="5"/><text x="32" y="133" class="xs b c-off">2ᴺ Words per Line:</text><rect class="box" x="160" y="120" width="46" height="18" rx="3"/><text x="183" y="133" text-anchor="middle" class="xs mono">2</text>
+        <rect class="f-tag" x="24" y="148" width="190" height="26" rx="5"/><text x="32" y="165" class="xs b c-tag">Ways:</text><rect class="box" x="160" y="152" width="46" height="18" rx="3"/><text x="183" y="165" text-anchor="middle" class="xs mono">1</text>
+        <text x="228" y="101" class="xs">Wr. hit:</text><rect class="box2" x="300" y="88" width="120" height="18" rx="3"/><text x="306" y="101" class="xs">Write-back ▾</text>
+        <text x="228" y="133" class="xs">Wr. miss:</text><rect class="box2" x="300" y="120" width="120" height="18" rx="3"/><text x="306" y="133" class="xs">Write allocate ▾</text>
+        <text x="228" y="165" class="xs">Repl. policy:</text><rect class="box2" x="300" y="152" width="120" height="18" rx="3"/><text x="306" y="165" class="xs">LRU ▾</text>
+        <line class="lnf" x1="24" y1="190" x2="416" y2="190"/>
+        <text x="24" y="212" class="sm b">Statistics:</text>
+        <g class="xs"><text x="40" y="236">Hits:</text><text x="140" y="236" class="mono c-hit b">…</text>
+        <text x="40" y="256">Misses:</text><text x="140" y="256" class="mono c-miss b">…</text>
+        <text x="40" y="276">Writebacks:</text><text x="140" y="276" class="mono b">…</text>
+        <text x="230" y="236">Hit rate:</text><text x="330" y="236" class="mono b">…</text>
+        <text x="230" y="256">Size (bits):</text><text x="330" y="256" class="mono b">…</text></g>
+        <text x="24" y="306" class="xs mut">schematic based on Ripes' source; exact wording varies by version</text>
+      </svg>
+      <figcaption><b>Where the lab's symbols live.</b> <span style="color:var(--idx)">Sets</span> = <b>S</b>, <span style="color:var(--off)">Words per Line</span> = <b>W</b>, <span style="color:var(--tag)">Ways</span> = <b>A</b>. Sets and words are entered as <b>exponents</b> (5 means 2⁵ = 32).</figcaption>
+    </figure>
+    <div>
+      <div class="tbl-wrap" style="margin-top:0">
+        <table class="data vtable">
+          <thead><tr><th>Lab symbol</th><th>Ripes v2.2.6 (2023 release)</th><th>Recent Ripes builds</th></tr></thead>
+          <tbody>
+            <tr><td><b>S</b> sets</td><td><code>2ᴺ Lines</code> (exponent)</td><td><code>2ᴺ Sets</code> (exponent)</td></tr>
+            <tr><td><b>W</b> words / line</td><td><code>2ᴺ Words</code> (exponent)</td><td><code>2ᴺ Words per Line</code> (exponent)</td></tr>
+            <tr><td><b>A</b> ways</td><td><code>2ᴺ Ways</code> (exponent)</td><td><code>Ways</code> (<b>actual count</b>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="call trap"><b class="l">Report counts, not exponents</b>The handout asks for the actual values. A spin box showing <span class="mono">5</span> next to "2ᴺ" means <b>32</b>. Check which kind of "Ways" box your version has before typing.</div>
+      <div class="tbl-wrap">
+        <table class="data mono" style="font-size:13px">
+          <thead><tr><th>N</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead>
+          <tbody><tr><td>2ᴺ</td><td>1</td><td>2</td><td>4</td><td>8</td><td>16</td><td>32</td><td>64</td><td>128</td><td>256</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <h3>The three built-in presets</h3>
+  <p>These are Ripes' default presets, as defined in its source code. All three are 512-byte caches with 4-word (16-byte) lines and the same policies, so they differ <i>only</i> in how the 32 lines are organised.</p>
+  <div class="tbl-wrap">
+    <table class="data">
+      <thead><tr><th>Preset name</th><th class="num">S</th><th class="num">A</th><th class="num">W</th><th class="num">lines S·A</th><th class="num">C = S·A·W·4</th><th>Wr. hit</th><th>Wr. miss</th><th>Repl.</th></tr></thead>
+      <tbody>
+        <tr><td>32-entry 4-word direct-mapped</td><td class="num">32</td><td class="num">1</td><td class="num">4</td><td class="num">32</td><td class="num">512 B</td><td>Write-back</td><td>Write allocate</td><td>LRU</td></tr>
+        <tr><td>32-entry 4-word fully associative</td><td class="num">1</td><td class="num">32</td><td class="num">4</td><td class="num">32</td><td class="num">512 B</td><td>Write-back</td><td>Write allocate</td><td>LRU</td></tr>
+        <tr><td>32-entry 4-word 2-way set associative</td><td class="num">16</td><td class="num">2</td><td class="num">4</td><td class="num">32</td><td class="num">512 B</td><td>Write-back</td><td>Write allocate</td><td>LRU</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figure class="dg-fig">
+    <div class="inner">
+    <svg class="dg mw640" viewBox="0 0 900 200" role="img" aria-label="The same 32 lines of 4 words arranged three ways: 32 sets of 1 way (direct-mapped), 16 sets of 2 ways, or 1 set of 32 ways (fully associative).">
+      <text x="110" y="20" text-anchor="middle" class="sm b">direct-mapped</text><text x="110" y="36" text-anchor="middle" class="xs mut">S=32 · A=1</text>
+      <g id="pre-dm"></g>
+      <text x="450" y="20" text-anchor="middle" class="sm b">2-way set associative</text><text x="450" y="36" text-anchor="middle" class="xs mut">S=16 · A=2</text>
+      <text x="770" y="20" text-anchor="middle" class="sm b">fully associative</text><text x="770" y="36" text-anchor="middle" class="xs mut">S=1 · A=32</text>
+    </svg>
+    </div>
+    <figcaption><b>Same 32 lines, three shapes.</b> Each small block is one 16-byte line. Rows are sets: the address picks the row, and the line can go in any slot of that row.</figcaption>
+  </figure>
+  <div class="call trap"><b class="l">Check the preset values in your Ripes build</b>Ripes builds made between May 2025 and 15 October 2026 had a bug: they load the "fully associative" preset with <b>Ways = 5</b> and the "2-way" preset with <b>Ways = 1</b>. Release v2.2.6 and the current source give the values in the table. Whatever your build shows, record the values that are actually in the boxes, and name your Ripes version.</div>
+  <div class="call note"><b class="l">Why "Size (bits)" is bigger than your budget</b>Ripes' "Size (bits)" counts everything the cache stores: valid bits, dirty bits (write-back), LRU bits, tags <i>and</i> data. The 8192-bit budget in (b) counts <b>data only</b> (S·A·W·32). For the direct-mapped preset Ripes shows 32 V + 32 D + 0 LRU + 32 × 23 tag + 4096 data = <b>4896 bits</b>, but its data is 4096 bits. The simulator below computes Ripes' Size for every configuration, which is a quick way to confirm you typed the configuration correctly.</div>
+</section>
+
+<!-- ================================================================== -->
+<section class="chapter" id="workload">
+  <div class="ch-head"><div class="ch-num">02</div><h2>The workload, drawn</h2><div class="src">Handout §4.1 · <code>workload.asm</code></div></div>
+  <div class="cols" style="align-items:start">
+<pre><code>#define MAGICNUMBER  64
+#define MAGICNUMBER2 3
+int a[64], b[64], c[64], d[64*3];
+
+for (i = 0; i &lt; 64; i++) {      <span class="c">// loop 1</span>
+   a[i] = 123;
+   b[i] = 234;
+   c[i] = 345;
+   d[i*3] = 456;
+}
+for (i = 0; i &lt; 64; i++) {      <span class="c">// loop 2</span>
+   a[i] = b[i] + 567;
+   c[i] = d[i*3] + 678;
+}</code></pre>
+    <div class="card"><h4>What matters for the cache</h4><ul class="small">
+      <li>Every <code>int</code> is 4 bytes, which is one Ripes word.</li>
+      <li><code>a, b, c, d</code> sit at byte offsets <b>0, 256, 512, 768</b> from <code>buffer</code>: exactly <b>256 bytes apart</b>.</li>
+      <li><code>a, b, c</code> are walked word by word (4-byte stride). <code>d</code> is walked every 3rd word (<b>12-byte stride</b>), so its 64 accesses spread over 756 bytes.</li>
+      <li>Ripes' data segment starts at <code class="mono">0x10000000</code>, so <code>buffer</code> is assumed to be there. That address is aligned to every cache size you'll test.</li>
+    </ul></div>
+  </div>
+
+  <figure class="dg-fig">
+    <div class="inner">
+    <svg class="dg mw720" viewBox="0 0 900 300" role="img" aria-label="Memory map of buffer: a from byte 0 to 255, b from 256 to 511, c from 512 to 767, d from 768 to 1535. Every word of a, b and c is accessed; only every third word of d is accessed, 64 words spread over 756 bytes. A zoom shows a's words all used and d's words used, skipped, skipped, used.">
+      <text x="40" y="22" class="sm b">buffer (1536 bytes)</text>
+      <rect class="fa" x="40" y="34" width="136.7" height="44"/><text x="108" y="61" text-anchor="middle" class="sm b ta">a[0..63]</text>
+      <rect class="fb" x="176.7" y="34" width="136.7" height="44"/><text x="245" y="61" text-anchor="middle" class="sm b tb">b[0..63]</text>
+      <rect class="fc" x="313.3" y="34" width="136.7" height="44"/><text x="381.7" y="61" text-anchor="middle" class="sm b tc">c[0..63]</text>
+      <rect class="fd" x="450" y="34" width="410" height="44" style="fill-opacity:.55"/><text x="655" y="51" text-anchor="middle" class="xs b td">d[0..191]: only d[0], d[3], d[6] … d[189] are used (one tick each)</text>
+      <g id="dticks"></g>
+      <g class="xs mono mut">
+        <text x="40" y="96" text-anchor="middle">0</text><text x="176.7" y="96" text-anchor="middle">256</text><text x="313.3" y="96" text-anchor="middle">512</text><text x="450" y="96" text-anchor="middle">768</text><text x="860" y="96" text-anchor="middle">1536</text>
+        <text x="40" y="110" text-anchor="middle">0x10000000</text><text x="176.7" y="110" text-anchor="middle">+0x100</text><text x="313.3" y="110" text-anchor="middle">+0x200</text><text x="450" y="110" text-anchor="middle">+0x300</text><text x="860" y="110" text-anchor="middle">+0x600</text>
+      </g>
+      <text x="40" y="152" class="xs b">zoom: first 12 words of a (stride 4 B)</text>
+      <g id="zoom-a" transform="translate(40,160)"></g>
+      <text x="470" y="152" class="xs b">zoom: first 12 words of d (stride 12 B)</text>
+      <g id="zoom-d" transform="translate(470,160)"></g>
+      <text x="40" y="232" class="xs">every word used → strong spatial locality</text>
+      <text x="470" y="232" class="xs">1 word in 3 used → a line full of d holds unused words</text>
+      <rect class="f-warn" x="40" y="250" width="820" height="38" rx="8"/>
+      <text x="450" y="274" text-anchor="middle" class="sm">The arrays are spaced by <tspan class="b">256 B</tspan>, a power of two, so <tspan class="mono">a[i]</tspan>, <tspan class="mono">b[i]</tspan> and <tspan class="mono">c[i]</tspan> differ only in high address bits.</text>
+    </svg>
+    </div>
+  </figure>
+
+  <figure class="dg-fig">
+    <div class="inner">
+    <svg class="dg mw720" viewBox="0 0 900 230" role="img" aria-label="Per iteration, loop 1 makes four stores: a[i], b[i], c[i], d[3i]. Loop 2 makes two loads and two stores: load b[i], store a[i], load d[3i], store c[i]. Each loop runs 64 iterations; 512 data accesses in total, 128 loads and 384 stores.">
+      <text x="20" y="42" class="sm b">loop 1</text><text x="20" y="58" class="xs mut">i = 0 … 63</text>
+      <g id="seq1" transform="translate(110,22)"></g>
+      <text x="20" y="132" class="sm b">loop 2</text><text x="20" y="148" class="xs mut">i = 0 … 63</text>
+      <g id="seq2" transform="translate(110,112)"></g>
+      <text x="110" y="208" class="xs mut">one box = one load (R) or store (W) seen by the data cache · <tspan class="b">64 × 4 + 64 × 4 = 512 accesses</tspan> (128 R, 384 W)</text>
+    </svg>
+    </div>
+    <figcaption><b>Four streams march in lockstep.</b> In every iteration the program touches one word in each array, so the cache needs up to <b>four "live" lines at once</b>: the current line of a, of b, of c and of d. Whether those four can coexist decides most of the misses. The loop-2 order shown (b, a, d, c) follows the C statements. Your <code>workload.asm</code> may order them differently, which can change some results (see the trace options in the <a href="#sim">simulator</a>).</figcaption>
+  </figure>
+
+  <div class="tbl-wrap">
+    <table class="data">
+      <thead><tr><th>Array</th><th>Offset</th><th>Stride</th><th class="num">Loop 1</th><th class="num">Loop 2</th><th class="num">Accesses</th><th>Bytes spanned</th></tr></thead>
+      <tbody>
+        <tr><td class="ar-a">a</td><td class="mono">0</td><td>4 B</td><td class="num">64 W</td><td class="num">64 W</td><td class="num">128</td><td>256 B</td></tr>
+        <tr><td class="ar-b">b</td><td class="mono">256</td><td>4 B</td><td class="num">64 W</td><td class="num">64 R</td><td class="num">128</td><td>256 B</td></tr>
+        <tr><td class="ar-c">c</td><td class="mono">512</td><td>4 B</td><td class="num">64 W</td><td class="num">64 W</td><td class="num">128</td><td>256 B</td></tr>
+        <tr><td class="ar-d">d</td><td class="mono">768</td><td>12 B</td><td class="num">64 W</td><td class="num">64 R</td><td class="num">128</td><td>756 B</td></tr>
+        <tr><td><b>total</b></td><td></td><td></td><td class="num">256</td><td class="num">256</td><td class="num"><b>512</b></td><td>1536 B span, 1024 B actually touched</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">Since every access is a hit or a miss, <b>hits + misses = 512</b> in every run. If Ripes shows a different total, the trace differs from this model (paste your <code>workload.asm</code> into the simulator to match it exactly).</p>
+</section>
+
+<!-- ================================================================== -->
+<section class="chapter" id="mapping">
+  <div class="ch-head"><div class="ch-num">03</div><h2>S, A, W and how Ripes splits an address</h2><div class="src">Handout §4.2 · lecture 5–6</div></div>
+  <div class="formula"><span class="eq">lines = S·A      C = S·A·W × 4 bytes      data bits = S·A·W × 32 ≤ 8192  ⇔  S·A·W ≤ 256 words</span><span class="why">The whole budget is <b>256 words</b>. Every configuration in (b) is just a way of arranging those 256 words.</span></div>
+  <div id="bf-example"></div>
+  <p class="small">Ripes drops the 2 byte-offset bits, uses the next log₂W bits to pick the word inside the line and the next log₂S bits to pick the set. Everything above is the tag (<code>getTagBits() = 32 − 2 − log₂W − log₂S</code>). In the example above (the direct-mapped preset), that's 2 word bits, 5 set bits and 23 tag bits.</p>
+
+  <figure class="dg-fig">
+    <div class="inner">
+    <svg class="dg mw640" viewBox="0 0 900 300" role="img" aria-label="A cache with S=4 sets, A=2 ways and W=4 words per line. The set index from the address selects one row; both ways in that row are checked in parallel by comparing their tags; each way holds valid, dirty and LRU bits, a tag and four data words; the word index selects one of the four words.">
+      <text x="20" y="22" class="sm b">example: S = 4 sets · A = 2 ways · W = 4 words → 8 lines · 32 words · 128 B</text>
+      <g id="org"></g>
+      <text x="450" y="290" text-anchor="middle" class="xs">the tags of <tspan class="b">all A ways</tspan> in the selected set are compared at once → hit if one matches (and is valid)</text>
+    </svg>
+    </div>
+  </figure>
+
+  <h3>The "lap length": when two addresses fight for a set</h3>
+  <p>The set index repeats every <b>S·W·4 bytes</b>. Call that the lap length (it's the size of one way). Two addresses that differ by a multiple of the lap length always land in the <b>same set</b>. In this workload the arrays are 256 B apart, so the lap length tells you directly which arrays collide.</p>
+  <figure class="dg-fig">
+    <div class="inner">
+    <svg class="dg mw720" viewBox="0 0 900 250" role="img" aria-label="With the direct-mapped preset (S=32, W=4), the lap length is 512 bytes. The set index runs 0 to 31 over a and b, then repeats over c and d. So a[i] and c[i] always land in the same set, as do b[i] and the first part of d.">
+      <text x="20" y="22" class="sm b">direct-mapped preset: S = 32, W = 4 → lap = 32 × 4 × 4 = 512 B</text>
+      <g id="lap"></g>
+    </svg>
+    </div>
+    <figcaption><b>Folding memory into laps.</b> Lay memory out in rows of one lap each. Everything in the same column uses the same set. Here <span class="ar-a">a</span> and <span class="ar-c">c</span> share every set, and so do <span class="ar-b">b</span> and the start of <span class="ar-d">d</span>. With only 1 way they evict each other on every access. The interactive version is in <a href="#effects">section 05</a>.</figcaption>
+  </figure>
+</section>
+
+<!-- ================================================================== -->
+<section class="chapter" id="space">
+  <div class="ch-head"><div class="ch-num">04</div><h2>The 1 KiB design space</h2><div class="src">Handout §4.3 (b)</div></div>
+  <p>With power-of-two S, A and W and S·A·W ≤ 256, every legal configuration is a point on this map. Each cell is a <b>full-budget</b> design (S·A·W = 256) for one line size W and one associativity A, with S filling in the rest. Click a cell to load it into the <a href="#sim">simulator</a>. Cells fill with your miss counts as you add configurations to your <a href="#notebook">results table</a>.</p>
+  <div class="ctrls"><label>Budget used<select id="ls-words"><option value="256" selected>256 words (full 1 KiB)</option><option value="128">128 words (512 B)</option><option value="64">64 words (256 B)</option></select></label></div>
+  <figure class="dg-fig">
+    <div class="inner" id="lattice"></div>
+    <figcaption><b>Moving right</b> (bigger W) exploits more spatial locality and leaves fewer, longer lines. <b>Moving up</b> (bigger A) gives more ways per set but fewer sets, so the lap length S·W·4 = 1024/A bytes shrinks and more arrays fold onto the same sets. The leftmost column is <b>direct-mapped</b> (A = 1). The diagonal edge (S = 1) is <b>fully associative</b>.</figcaption>
+  </figure>
+</section>
+
+<!-- ================================================================== -->
+<section class="chapter" id="effects">
+  <div class="ch-head"><div class="ch-num">05</div><h2>Spatial locality, conflicts and capacity in this workload</h2><div class="src">Lectures 5–6 · the three effects (c) asks about</div></div>
+
+  <h3>① Spatial locality: what W buys you</h3>
+  <figure class="dg-fig">
+    <div class="inner">
+    <svg class="dg mw720" viewBox="0 0 900 250" role="img" aria-label="The first 16 words of a and of d, with line boundaries for W=1, W=4 and W=16. For a, a line of W words serves W accesses with 1 miss. For d, only every third word is used, so a 4-word line serves 1 or 2 accesses and a 16-word line serves 5 or 6.">
+      <g id="spatial"></g>
+    </svg>
+    </div>
+    <figcaption><b>A miss brings in a whole line.</b> For <span class="ar-a">a</span>, <span class="ar-b">b</span> and <span class="ar-c">c</span>, one miss serves W accesses. For <span class="ar-d">d</span>, only every third word is used, so about two-thirds of every line holding d is wasted space.</figcaption>
+  </figure>
+  <figure class="dg-fig">
+    <div class="inner" id="compulsory-chart"></div>
+    <figcaption><b>The floor for each line size.</b> The first touch of any line always misses (compulsory miss), so no configuration with line size W can have fewer misses than the number of distinct lines the program touches. The second bar shows the bytes of cache needed to keep all of those lines at once. Only W = 1 fits in 1 KiB, because bigger lines also drag in d's unused words. Computed from the current trace.</figcaption>
+  </figure>
+
+  <h3>② Conflicts: the fold view</h3>
+  <p>Pick S and W, and the buffer is folded into laps of S·W·4 bytes. Each column is one set. Coloured cells are lines the program actually touches. The bottom strip counts how many <i>different</i> touched lines compete for each set. The <b>live-lines markers</b> show where a[i], b[i], c[i] and d[3i] land for a chosen iteration i. If more than A live lines share a set, they evict each other <i>inside a single iteration</i>, which is the worst kind of conflict.</p>
+  <div class="widget" id="foldw">
+    <div class="w-h"><span class="badge">Interactive</span><h4>Fold view</h4></div>
+    <div class="ctrls">
+      <label>S (sets)<select id="fv-s"></select></label>
+      <label>W (words/line)<select id="fv-w"></select></label>
+      <label>A (ways)<select id="fv-a"></select></label>
+      <label>iteration i = <b id="fv-iv">0</b><input type="range" id="fv-i" min="0" max="63" value="0"></label>
+      <div class="btns"><button class="btn" id="fv-load">Load S, A, W into simulator ↓</button></div>
+    </div>
+    <div class="inner" id="fv-svg" style="overflow-x:auto"></div>
+    <div class="msg" id="fv-msg"></div>
+  </div>
+
+  <h3>③ Capacity: can loop 2 reuse loop 1's data?</h3>
+  <div class="cols" style="align-items:start">
+    <figure class="dg-fig" style="margin:0">
+      <svg class="dg" viewBox="0 0 440 240" role="img" aria-label="Loop 1 touches all four arrays from start to end. Loop 2 then revisits b and d (loads) and a and c (stores) from the start. The first elements were touched about 256 accesses earlier, so they survive only if the cache kept them all that time.">
+        <text x="20" y="22" class="sm b">reuse distance across the loops</text>
+        <rect class="box2" x="20" y="44" width="190" height="34" rx="6"/><text x="115" y="66" text-anchor="middle" class="xs">loop 1: a b c d → end</text>
+        <rect class="box2" x="230" y="44" width="190" height="34" rx="6"/><text x="325" y="66" text-anchor="middle" class="xs">loop 2: b a d c from start</text>
+        <path class="lna ara" d="M40,80 C60,150 260,150 250,82"/><text x="150" y="160" text-anchor="middle" class="xs c-acc b">≈ 256 accesses later</text>
+        <text x="20" y="194" class="xs">A line from loop 1 is reused in loop 2 only if it</text>
+        <text x="20" y="210" class="xs">survived everything loop 1 touched after it:</text>
+        <text x="20" y="226" class="xs b">enough total space and no set conflicts.</text>
+      </svg>
+    </figure>
+    <div class="card"><h4>Questions to ask about any configuration</h4><ul class="small">
+      <li>How many distinct lines does the program touch with this W? That's the compulsory floor (chart ①).</li>
+      <li>In one iteration, do the four live lines fit in their sets? (fold view ②)</li>
+      <li>Can the lines from loop 1 survive until loop 2 needs them again? (total space and conflicts)</li>
+      <li>Do bigger lines waste space on d's unused words?</li>
+    </ul><p class="small">The simulator labels every miss as <b>compulsory</b>, <b>capacity</b> or <b>conflict</b>, using the textbook test: a miss is capacity if a fully associative LRU cache with the same number of lines would also miss.</p></div>
+  </div>
+</section>
+
+<!-- ================================================================== -->
+<section class="chapter" id="writebacks">
+  <div class="ch-head"><div class="ch-num">06</div><h2>What Ripes counts as a hit, a miss and a writeback</h2><div class="src">Ripes <code>CacheSim::access()</code></div></div>
+  <figure class="dg-fig">
+    <div class="inner">
+    <svg class="dg mw720" viewBox="0 0 900 380" role="img" aria-label="Decision flow for one access in Ripes. If the tag matches a valid way in the set it is a hit; a store hit sets the dirty bit under write-back, or counts a writeback under write-through. On a miss, a store with no-write-allocate counts a miss and a writeback and is not cached. Otherwise the miss picks a victim, the first invalid way or else the least-recently-used way; if the victim is dirty, one writeback is counted; then the new line is loaded and, for a store, marked dirty under write-back or counted as a writeback under write-through.">
+      <rect class="f-acc" x="360" y="10" width="180" height="34" rx="17"/><text x="450" y="32" text-anchor="middle" class="sm b">one load / store</text>
+      <line class="ln ar" x1="450" y1="46" x2="450" y2="64"/>
+      <path class="f-acc" d="M450,66 L560,96 L450,126 L340,96 Z"/><text x="450" y="94" text-anchor="middle" class="xs b">valid way with</text><text x="450" y="108" text-anchor="middle" class="xs b">matching tag?</text>
+      <path class="lnh arh" d="M340,96 L170,96 L170,140"/><text x="250" y="88" text-anchor="middle" class="xs b c-hit">yes: HIT +1</text>
+      <path class="lnx arx" d="M560,96 L730,96 L730,140"/><text x="645" y="88" text-anchor="middle" class="xs b c-miss">no: MISS +1</text>
+      <rect class="f-hit" x="40" y="142" width="260" height="96" rx="8"/>
+      <text x="170" y="164" text-anchor="middle" class="xs b">load hit → nothing else</text>
+      <text x="170" y="186" text-anchor="middle" class="xs">store hit + write-back → set <tspan class="b">dirty</tspan></text>
+      <text x="170" y="206" text-anchor="middle" class="xs">store hit + write-through → <tspan class="b">writeback +1</tspan></text>
+      <text x="170" y="226" text-anchor="middle" class="xs mut">LRU order updated</text>
+      <path class="f-miss" d="M730,142 L840,170 L730,198 L620,170 Z"/><text x="730" y="167" text-anchor="middle" class="xs b">store and</text><text x="730" y="181" text-anchor="middle" class="xs b">no-write-allocate?</text>
+      <path class="lnx arx" d="M840,170 L870,170 L870,300"/><text x="876" y="230" class="xs b" transform="rotate(90 876 230)">yes</text>
+      <rect class="f-warn" x="640" y="302" width="250" height="54" rx="8"/><text x="765" y="324" text-anchor="middle" class="xs b">write around: not cached</text><text x="765" y="342" text-anchor="middle" class="xs"><tspan class="b">writeback +1</tspan>, LRU unchanged</text>
+      <path class="ln ar" d="M620,170 L520,170 L520,190"/><text x="572" y="162" text-anchor="middle" class="xs">no</text>
+      <rect class="box2" x="380" y="192" width="280" height="44" rx="8"/><text x="520" y="210" text-anchor="middle" class="xs b">pick victim: first invalid way,</text><text x="520" y="226" text-anchor="middle" class="xs b">else the LRU way</text>
+      <line class="ln ar" x1="520" y1="238" x2="520" y2="256"/>
+      <path class="f-warn" d="M520,258 L610,280 L520,302 L430,280 Z"/><text x="520" y="284" text-anchor="middle" class="xs b">victim dirty?</text>
+      <path class="ln ar" d="M430,280 L330,280"/><text x="380" y="272" text-anchor="middle" class="xs">yes</text>
+      <rect class="f-miss" x="100" y="262" width="228" height="36" rx="8"/><text x="214" y="285" text-anchor="middle" class="xs b">dirty eviction: writeback +1</text>
+      <path class="ln ar" d="M520,304 L520,330 L330,330"/><text x="528" y="320" class="xs">no</text>
+      <path class="ln" d="M214,300 L214,312"/>
+      <rect class="box2" x="40" y="314" width="290" height="50" rx="8"/><text x="185" y="334" text-anchor="middle" class="xs b">load the new line (clean)</text><text x="185" y="352" text-anchor="middle" class="xs">store: write-back → dirty · write-through → writeback +1</text>
+    </svg>
+    </div>
+    <figcaption><b>The exact rules, taken from the Ripes source.</b> With the policies required in (b) (write-back, write-allocate, LRU), the only writebacks are <b>dirty evictions</b>.</figcaption>
+  </figure>
+  <div class="cols">
+    <div class="call trap" style="margin:0"><b class="l">Dirty lines left at the end don't count</b>Ripes doesn't flush the cache when the program ends. Lines still dirty at the end were never written back, so they don't appear in "Writebacks". That's why writebacks are usually fewer than "stores that missed".</div>
+    <div class="call note" style="margin:0"><b class="l">Random replacement</b>Ripes' Random policy uses <code>rand()</code>, so results can change from run to run. (b) requires LRU, which is deterministic: the same configuration always gives the same numbers.</div>
+  </div>
+</section>
+<!-- ================================================================== -->
+<section class="chapter" id="sim">
+  <div class="ch-head"><div class="ch-num">07</div><h2>The Ripes-faithful simulator</h2><div class="src">Same rules as Ripes' <code>CacheSim</code>: address split, LRU, dirty bits, writeback counting</div></div>
+  <p>Set S, A, W and the policies exactly as you will in Ripes. The simulator replays the workload's 512 data accesses and reports the same statistics Ripes shows. Use it to <b>predict</b> before you run, to <b>check</b> that you typed a configuration correctly, and to <b>see</b> where each miss comes from. The numbers in your report must still come from Ripes itself.</p>
+
+  <div class="widget" id="simw">
+    <div class="w-h"><span class="badge">Interactive</span><h4>Data-cache simulator</h4></div>
+
+    <div class="small muted" style="margin-top:6px">Access trace</div>
+    <div class="tabs" id="tr-tabs">
+      <button class="btn on" data-tr="c">C order: loop 2 = b, a, d, c</button>
+      <button class="btn" data-tr="l">loads first: b, d, a, c</button>
+      <button class="btn" data-tr="asm">paste workload.asm</button>
+      <button class="btn" data-tr="custom">what-if layout</button>
+    </div>
+    <div id="tr-asm" hidden>
+      <p class="small">Paste the contents of the kit's <code>workload.asm</code>. The page assembles and runs it (RV32I + common pseudo-instructions, data segment at <code>0x10000000</code> as in Ripes) and records every load and store. That makes the trace, and every number below, match your actual program exactly.</p>
+      <textarea class="asm" id="asm-in" spellcheck="false" placeholder="# paste workload.asm here&#10;.data&#10;buffer: .zero 1536&#10;.text&#10;..."></textarea>
+      <div class="ctrls"><div class="btns"><button class="btn primary" id="asm-run">Assemble &amp; trace</button></div></div>
+    </div>
+    <div id="tr-custom" hidden>
+      <p class="small">Same loops, different layout. Use this for the second part of (c): does the best configuration survive if the arrays move?</p>
+      <div class="ctrls">
+        <label>offset a (B)<input type="number" id="cu-a" value="0" step="4"></label>
+        <label>offset b (B)<input type="number" id="cu-b" value="256" step="4"></label>
+        <label>offset c (B)<input type="number" id="cu-c" value="512" step="4"></label>
+        <label>offset d (B)<input type="number" id="cu-d" value="768" step="4"></label>
+        <label>d stride (words)<input type="number" id="cu-st" value="3" min="1" max="8"></label>
+        <div class="btns"><button class="btn primary" id="cu-apply">Apply layout</button></div>
+      </div>
+    </div>
+    <div class="msg" id="tr-msg"></div>
+
+    <div class="small muted" style="margin-top:12px">Configuration</div>
+    <div class="presets" id="sim-presets"></div>
+    <div class="ctrls">
+      <label>S sets<select id="c-s"></select></label>
+      <label>A ways<select id="c-a"></select></label>
+      <label>W words / line<select id="c-w"></select></label>
+      <label>Wr. hit<select id="c-wh"><option value="wb">Write-back</option><option value="wt">Write-through</option></select></label>
+      <label>Wr. miss<select id="c-wm"><option value="wa">Write allocate</option><option value="nwa">No write allocate</option></select></label>
+      <label>Repl. policy<select id="c-rp"><option value="lru">LRU</option><option value="rnd">Random (seeded)</option></select></label>
+    </div>
+    <div id="c-ripes" class="small mono muted"></div>
+    <div id="c-budget"></div>
+    <div id="c-bf"></div>
+
+    <div class="stat-row" id="r-stats"></div>
+    <div class="ctrls"><div class="btns"><button class="btn primary" id="nb-add">＋ Add to my results table</button><span class="small muted" id="nb-added" style="align-self:center"></span></div></div>
+
+    <h4>Every access, hit or miss</h4>
+    <div class="lanes-wrap" id="r-lanes"></div>
+    <p class="small muted">One thin bar per access, in program order. <span style="color:var(--hit)">Green = hit</span>, <span style="color:var(--miss)">red = miss</span>, and a dark tick above a bar = that access caused a writeback. Click a bar to jump the step view there.</p>
+
+    <h4>Misses by array and loop</h4>
+    <div class="tbl-wrap" style="margin:6px 0"><table class="data mono" id="r-tab" style="font-size:13px"></table></div>
+    <h4>Why they missed (3 Cs)</h4>
+    <div id="r-3c"></div>
+
+    <h4>Step through the cache</h4>
+    <div class="ctrls">
+      <label>access # <b id="st-n">0</b> / <span id="st-max">512</span><input type="range" id="st-r" min="0" max="512" value="0" style="width:min(420px,70vw)"></label>
+      <div class="btns"><button class="btn" id="st-prev">◀</button><button class="btn" id="st-next">▶</button><button class="btn primary" id="st-play">Play</button><button class="btn" id="st-nextmiss">next miss ⏭</button></div>
+    </div>
+    <div class="msg" id="st-msg">Move the slider or press ▶ to replay the accesses.</div>
+    <div class="cview" id="st-cache"></div>
+  </div>
+</section>
+
+<!-- ================================================================== -->
+<section class="chapter" id="notebook">
+  <div class="ch-head"><div class="ch-num">08</div><h2>Your results table for (b)</h2><div class="src">Handout §4.3 (b) requirements, checked automatically</div></div>
+  <p>Each configuration you add from the simulator lands here, with exactly the columns (b) asks for. The checklist tells you whether your set of configurations meets the handout's rules. It's saved in this browser only. When you've confirmed each row in Ripes, copy the table into your report.</p>
+  <div class="tbl-wrap"><table class="data nb" id="nb-tab"></table></div>
+  <div class="ctrls"><div class="btns"><button class="btn" id="nb-copy">Copy as Markdown</button><button class="btn" id="nb-csv">Copy as CSV</button><button class="btn" id="nb-clear">Clear table</button></div><span class="small muted" id="nb-msg"></span></div>
+  <ul class="checks" id="nb-checks"></ul>
+</section>
+
+<!-- ================================================================== -->
+<section class="chapter" id="justify">
+  <div class="ch-head"><div class="ch-num">09</div><h2>Justifying your choice (c)</h2><div class="src">Handout §4.3 (c)</div></div>
+  <p>Question (c) wants a <b>mechanism</b>, not just "it had fewer misses". Build the argument from evidence you can point to in your own results.</p>
+  <figure class="dg-fig">
+    <div class="inner">
+    <svg class="dg mw640" viewBox="0 0 900 230" role="img" aria-label="A three-part argument: first state the result (the miss counts of the selected configuration and an alternative); then name the mechanism (spatial locality from the line size, conflicts from arrays 256 bytes apart sharing sets, capacity from the total lines); then point to the evidence (which array and which loop the extra misses came from, and the fold view).">
+      <rect class="f-acc" x="20" y="30" width="260" height="170" rx="12"/>
+      <text x="150" y="56" text-anchor="middle" class="sm b">1 · Result</text>
+      <text x="40" y="84" class="xs">"Config X: m₁ misses."</text>
+      <text x="40" y="104" class="xs">"Config Y: m₂ misses."</text>
+      <text x="40" y="132" class="xs mut">same budget, same policies,</text>
+      <text x="40" y="148" class="xs mut">one parameter changed if you</text>
+      <text x="40" y="164" class="xs mut">can: that isolates the cause</text>
+      <rect class="f-tag" x="320" y="30" width="260" height="170" rx="12"/>
+      <text x="450" y="56" text-anchor="middle" class="sm b">2 · Mechanism</text>
+      <text x="340" y="84" class="xs"><tspan class="b">spatial locality</tspan>: misses ≈ lines</text>
+      <text x="340" y="100" class="xs">touched, smaller with bigger W</text>
+      <text x="340" y="124" class="xs"><tspan class="b">conflicts</tspan>: a, b, c are 256 B apart</text>
+      <text x="340" y="140" class="xs">and share sets when lap ≤ 256 B</text>
+      <text x="340" y="164" class="xs"><tspan class="b">capacity</tspan>: lines from loop 1</text>
+      <text x="340" y="180" class="xs">gone before loop 2 reuses them</text>
+      <rect class="f-off" x="620" y="30" width="260" height="170" rx="12"/>
+      <text x="750" y="56" text-anchor="middle" class="sm b">3 · Evidence</text>
+      <text x="640" y="84" class="xs">which <tspan class="b">array</tspan> and which <tspan class="b">loop</tspan></text>
+      <text x="640" y="100" class="xs">the extra misses came from</text>
+      <text x="640" y="124" class="xs">the <tspan class="b">miss type</tspan> breakdown</text>
+      <text x="640" y="140" class="xs">(compulsory / capacity / conflict)</text>
+      <text x="640" y="164" class="xs">the <tspan class="b">fold view</tspan>: how many live</text>
+      <text x="640" y="180" class="xs">lines share a set vs A</text>
+      <line class="ln ar" x1="282" y1="115" x2="318" y2="115"/><line class="ln ar" x1="582" y1="115" x2="618" y2="115"/>
+    </svg>
+    </div>
+  </figure>
+
+  <div class="cols" style="align-items:start">
+    <div class="card"><h4>Good comparisons to make</h4><ul class="small">
+      <li><b>Same W, different A</b> (full budget): isolates conflicts versus the number of sets.</li>
+      <li><b>Same A, different W</b> (full budget): isolates spatial locality versus fewer, bigger lines.</li>
+      <li><b>Direct-mapped vs your pick</b>: the clearest story, because direct-mapped is where the 256-byte spacing hurts most.</li>
+      <li>Look at the <b>barcode</b>: are the red bars spread evenly (compulsory, one per line), or does a whole lane turn red (thrashing)?</li>
+    </ul></div>
+    <div class="card"><h4>"Same best config for every program of the same size?"</h4><p class="small">Think about what this workload's result actually depended on. Total size was only one ingredient. The others were:</p><ul class="small">
+      <li>the <b>layout</b>: offsets that are multiples of 256 B line up with the lap length;</li>
+      <li>the <b>strides</b>: d's 12-byte stride wastes most of every line;</li>
+      <li>the <b>number of streams</b> live at once, and their order;</li>
+      <li>how much data is <b>reused</b>, and when (loop 1 → loop 2).</li></ul>
+      <p class="small">Use the <b>what-if layout</b> trace in the simulator: move one array by a few bytes or change d's stride, then re-test your selected configuration and a rival. If the ranking changes, you have your answer, with evidence.</p></div>
+  </div>
+  <div class="call tip"><b class="l">Sentence frame</b><i>"Configuration X (S=…, A=…, W=…) had … misses versus … for Y. Because a, b and c are 256 B apart, in Y they map to the same set whenever …; with A = … ways the … live lines of each iteration evict each other, giving … conflict misses (mostly in array …, loop …). X avoids this because … . X's larger/smaller W also means … compulsory misses (… distinct lines)."</i> Fill in the blanks from your own Ripes runs.</div>
+</section>
+
+<!-- ================================================================== -->
+<section class="chapter" id="checklist">
+  <div class="ch-head"><div class="ch-num">✓</div><h2>Submission checklist for Exercise 3</h2><div class="src">Handout §4.2–4.3 · no ZIP needed for this exercise</div></div>
+  <ul class="checks static">
+    <li class="ok">Ripes <b>version</b> recorded; <b>32-bit single-cycle</b> processor; only the <b>data</b> cache changed.</li>
+    <li class="ok">Every run started from <b>reset</b> (empty cache, zero stats), ran the <b>whole program once</b>, no warm-up.</li>
+    <li class="ok"><b>(a)</b> 3 presets: name, S, A, W (actual counts, not exponents), C, write-hit, write-miss and replacement policy, plus hits, misses, writebacks and hit rate = hits / (hits + misses) × 100%.</li>
+    <li class="ok"><b>(b)</b> ≥ 6 distinct configs with write-back, write-allocate and LRU; S·A·W·32 ≤ 8192; direct-mapped <i>and</i> set-associative; ≥ 3 line sizes; full budget for the associativity and line-size comparisons.</li>
+    <li class="ok"><b>(b)</b> Table with S, A, W, C, hits, misses, writebacks and hit rate; fewest-misses config named; ties reported.</li>
+    <li class="ok"><b>(b)</b> Screenshot of the selected configuration <i>and</i> its final statistics in Ripes.</li>
+    <li class="ok"><b>(c)</b> Why it beats ≥ 1 alternative, based on the access pattern (spatial locality, conflicts, capacity), plus whether it would be best for every program with the same total array size.</li>
+  </ul>
+  <footer>
+    <p>Made from the OC Lab 1 handout (2026/27, v1.0, section 4) and the Ripes cache simulator source (<code>src/cachesim/cachesim.cpp</code>, <code>ripessettings.cpp</code>). The default trace is derived from the handout's C code and stated memory layout. Paste your <code>workload.asm</code> into the simulator for an exact match. Always report the numbers Ripes gives you.</p>
+  </footer>
+</section>
+</main>
+</div>
+<script>
+(function(){
+"use strict";
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const lg = n => Math.round(Math.log2(n));
+const fmt = (x, d=2) => (Math.round(x * 10**d) / 10**d).toLocaleString('en-US', {maximumFractionDigits:d, minimumFractionDigits:0});
+const hex = (n, d=8) => '0x' + (n >>> 0).toString(16).toUpperCase().padStart(d, '0');
+const POW = [1,2,4,8,16,32,64,128,256];
+const BASE = 0x10000000;
+const ARR = ['a','b','c','d'];
+const ACOL = {a:'A', b:'B', c:'C', d:'D'};
+
+/* ---------------- theme / toc / spy ---------------- */
+const root = document.documentElement;
+try { const t = localStorage.getItem('oc-theme'); if (t === 'light' || t === 'dark') root.setAttribute('data-theme', t); } catch(e) {}
+$('#themeBtn').addEventListener('click', () => {
+  const cur = root.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const nxt = cur === 'dark' ? 'light' : 'dark'; root.setAttribute('data-theme', nxt);
+  try { localStorage.setItem('oc-theme', nxt); } catch(e) {}
+});
+const tocBtn = $('#tocBtn');
+tocBtn.addEventListener('click', () => { const o = document.body.classList.toggle('toc-open'); tocBtn.setAttribute('aria-expanded', o); });
+$$('#toc a').forEach(a => a.addEventListener('click', () => { document.body.classList.remove('toc-open'); tocBtn.setAttribute('aria-expanded','false'); }));
+const secs = ['task','ripes','workload','mapping','space','effects','writebacks','sim','notebook','justify','checklist'].map(id => document.getElementById(id)).filter(Boolean);
+const topLinks = $$('#toc a');
+let ticking = false;
+function spy(){ ticking = false;
+  const h = document.documentElement.scrollHeight - innerHeight; $('#progress').style.width = (h > 0 ? scrollY / h * 100 : 0) + '%';
+  let cur = null; for (const s of secs) if (s.getBoundingClientRect().top < 140) cur = s;
+  topLinks.forEach(a => a.classList.toggle('on', !!cur && a.getAttribute('href') === '#' + cur.id));
+  const h2 = cur && cur.querySelector('h2'); $('#where').textContent = h2 ? h2.textContent : 'Exploring cache design with Ripes';
+}
+addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, {passive:true}); spy();
+
+/* ---------------- bit-field renderer ---------------- */
+function renderBF(el){
+  const total = +el.dataset.total || 32;
+  const fields = el.dataset.f.split(/(?<!\\)\|/).map(s => { s = s.replace(/\\\|/g,'|'); const m = s.match(/^(.*):(\d+):([a-z0-9]+)(?::([01 ]+))?$/); return m ? {name:m[1], bits:+m[2], cls:m[3], val:m[4]} : {name:s, bits:1, cls:'byte'}; }).filter(f => f.bits > 0);
+  let hi = total - 1, pos = '', row = '';
+  for (const f of fields) { const lo = hi - f.bits + 1, g = `flex:${f.bits} 1 0`;
+    pos += `<span style="${g}">${f.bits > 1 ? `<i>${hi}</i><i>${lo}</i>` : `<i style="margin:auto">${hi}</i>`}</span>`;
+    row += `<div class="bf-f t-${f.cls}" style="${g}" title="${esc(f.name)}: ${f.bits} bits">${esc(f.name)}<small>${f.val !== undefined ? esc(f.val) : f.bits + ' bit' + (f.bits > 1 ? 's' : '')}</small></div>`; hi = lo - 1; }
+  el.innerHTML = (el.dataset.cap ? `<div class="bf-cap">${esc(el.dataset.cap)}</div>` : '') + `<div class="bf-pos">${pos}</div><div class="bf-row">${row}</div>`;
+}
+function bfHTML(S, W, cap){
+  const wb = lg(W), sb = lg(S), tb = 32 - 2 - wb - sb;
+  const f = [`Tag:${tb}:tag`]; if (sb) f.push(`Set index:${sb}:idx`); if (wb) f.push(`Word:${wb}:off`); f.push(`Byte:2:byte`);
+  return `<div class="bf" data-total="32" data-cap="${esc(cap)}" data-f="${f.join('|')}"></div>`;
+}
+function putBF(container, S, W, cap){ container.innerHTML = bfHTML(S, W, cap); renderBF($('.bf', container)); }
+
+/* ---------------- svg helpers ---------------- */
+const R = (x,y,w,h,cls,extra='') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="${cls}" ${extra}/>`;
+const T = (x,y,s,cls='xs',anc='start',extra='') => `<text x="${x}" y="${y}" class="${cls}" text-anchor="${anc}" ${extra}>${s}</text>`;
+
+/* ---------------- static drawings ---------------- */
+(function drawStatic(){
+  // presets shapes
+  const g = $('#pre-dm'); if (g) { const svg = g.ownerSVGElement; svg.setAttribute('viewBox','0 0 900 230'); let h='';
+    for (let s = 0; s < 32; s++) h += R(80, 48 + s*5.4, 60, 4.2, 'f-acc');
+    for (let s = 0; s < 16; s++) for (let w = 0; w < 2; w++) h += R(400 + w*52, 48 + s*10.6, 48, 8.6, 'f-acc');
+    for (let w = 0; w < 32; w++) h += R(626 + w*9, 48, 7.4, 24, 'f-acc');
+    h += T(110, 226, '32 rows × 1 slot', 'xs mut', 'middle') + T(450, 226, '16 rows × 2 slots', 'xs mut', 'middle') + T(770, 92, '1 row × 32 slots', 'xs mut', 'middle');
+    g.innerHTML = h; }
+  // d ticks on memory map
+  const dt = $('#dticks'); if (dt) { let h=''; const px = 820/1536; for (let i = 0; i < 64; i++) { const x = 40 + (768 + 12*i) * px; h += R(x.toFixed(1), 58, 1.6, 18, 'sd'); } dt.innerHTML = h; }
+  const za = $('#zoom-a'); if (za) { let h=''; for (let k = 0; k < 12; k++) h += R(k*32, 0, 30, 34, 'fa', 'rx="3"') + T(k*32+15, 21, `a[${k}]`, 'xs mono', 'middle'); za.innerHTML = h + T(0, 52, '✓ all 12 used', 'xs ta b'); }
+  const zd = $('#zoom-d'); if (zd) { let h=''; for (let k = 0; k < 12; k++) { const used = k % 3 === 0; h += R(k*32, 0, 30, 34, used ? 'fd' : 'box2', 'rx="3"' + (used ? '' : ' style="stroke-dasharray:3 2"')) + T(k*32+15, 21, `d[${k}]`, 'xs mono' + (used ? '' : ' mut'), 'middle'); } zd.innerHTML = h + T(0, 52, '✓ d[0], d[3], d[6], d[9] used · others never touched', 'xs td b'); }
+  // access sequences
+  const blk = (x, rw, arr, idx) => R(x, 0, 78, 40, 'f' + arr, 'rx="6"') + T(x+39, 17, rw === 'R' ? 'load' : 'store', 'xs mut', 'middle') + T(x+39, 33, `${arr}[${idx}]`, 'sm mono b t' + arr, 'middle');
+  const s1 = $('#seq1'); if (s1) { let h=''; [0,1].forEach(i => { ['a','b','c','d'].forEach((a,k) => { h += blk(i*340 + k*82, 'W', a, a === 'd' ? (i ? '3' : '0') : i); }); }); h += T(690, 26, '… × 64', 'sm b'); s1.innerHTML = h; }
+  const s2 = $('#seq2'); if (s2) { let h=''; [0,1].forEach(i => { [['R','b'],['W','a'],['R','d'],['W','c']].forEach(([rw,a],k) => { h += blk(i*340 + k*82, rw, a, a === 'd' ? (i ? '3' : '0') : i); }); }); h += T(690, 26, '… × 64', 'sm b'); s2.innerHTML = h; }
+  // cache organisation S=4 A=2 W=4
+  const org = $('#org'); if (org) { let h=''; const wx = [100, 490];
+    const cols = [['V',22],['D',22],['LRU',34],['tag',80],['w0',54],['w1',54],['w2',54],['w3',54]];
+    wx.forEach((x0, w) => { h += T(x0 + 187, 50, `way ${w}`, 'sm b', 'middle');
+      let x = x0; cols.forEach(([n, cw]) => { h += T(x + cw/2, 66, n, 'xs mono mut', 'middle'); x += cw; });
+      for (let s = 0; s < 4; s++) { let x = x0; const y = 72 + s*46, sel = s === 2;
+        cols.forEach(([n, cw], k) => { const cls = sel ? (k === 3 ? 'f-tag' : k < 3 ? 'f-idx' : 'f-acc') : (k === 3 ? 'f-tag' : k >= 4 ? 'box2' : 'box3'); h += R(x, y, cw - 2, 36, cls); x += cw; }); } });
+    for (let s = 0; s < 4; s++) h += T(90, 72 + s*46 + 23, 'set ' + s, 'xs mono' + (s === 2 ? ' b c-idx' : ''), 'end');
+    h += `<path class="lni ari" d="M6,182 L50,182"/>` + T(6, 172, 'set index', 'xs b c-idx');
+    h += T(450, 268, 'each line = V (valid) · D (dirty) · LRU rank · tag · W = 4 data words; the word index picks one of the W words', 'xs mut', 'middle');
+    org.innerHTML = h; }
+  // lap fold for DM preset
+  const lap = $('#lap'); if (lap) { let h=''; const x0 = 140, cw = 22;
+    for (let s = 0; s < 32; s++) h += T(x0 + s*cw + cw/2, 48, s, 'xs mono mut', 'middle');
+    h += T(x0 - 10, 48, 'set', 'xs mut', 'end');
+    const rows = [['lap 0', '0–511', ['a','b']], ['lap 1', '512–1023', ['c','d']], ['lap 2', '1024–1535', ['d','d']]];
+    rows.forEach(([n, rng, arrs], r) => { const y = 58 + r*44; h += T(x0 - 10, y + 16, n, 'xs b', 'end') + T(x0 - 10, y + 30, rng, 'xs mono mut', 'end');
+      for (let s = 0; s < 32; s++) { const a = arrs[s < 16 ? 0 : 1]; h += R(x0 + s*cw, y, cw - 2, 36, 'f' + a); }
+      const halo = 'style="paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round;font-size:15px"';
+      h += T(x0 + 8*cw, y + 24, arrs[0] === arrs[1] ? `${arrs[0]} (cont.)` : arrs[0], 'sm b t' + arrs[0], 'middle', halo) + T(x0 + 24*cw, y + 24, arrs[1] === arrs[0] ? 'd (cont.)' : arrs[1], 'sm b t' + arrs[1], 'middle', halo); });
+    h += `<rect x="${x0 - 2}" y="54" width="${cw + 2}" height="${3*44}" class="nofill" style="stroke:var(--miss);stroke-width:2.5" rx="4"/>`;
+    h += `<path d="M${x0 + cw/2 - 1},188 V204" style="stroke:var(--miss);stroke-width:2"/>` + T(x0 - 2, 222, 'set 0 holds a[0..3], c[0..3] and d[64..67]: 3 lines want the same 1 way, and every lap is touched again in loop 2', 'xs b c-miss');
+    lap.innerHTML = h; }
+  // spatial locality rows
+  const sp = $('#spatial'); if (sp) { let h=''; const cw = 22;
+    h += T(30, 20, 'a[0..15]: 16 accesses, every word', 'xs b ta') + T(470, 20, 'd words 0..15: 6 accesses (d[0], d[3] … d[15])', 'xs b td');
+    [1, 4, 16].forEach((W, r) => { const y = 34 + r*70;
+      h += T(22, y + 20, 'W=' + W, 'sm b mono', 'end');
+      for (let k = 0; k < 16; k++) h += R(30 + k*cw, y, cw - 2, 26, 'fa');
+      for (let L = 0; L < 16 / W; L++) h += `<rect x="${30 + L*W*cw - 1}" y="${y - 3}" width="${W*cw}" height="32" rx="4" class="nofill" style="stroke:var(--fg);stroke-width:2"/>`;
+      h += T(30, y + 46, `${16/W} line${16/W > 1 ? 's' : ''} → ${16/W} miss${16/W > 1 ? 'es' : ''} + ${16 - 16/W} hits`, 'xs');
+      for (let k = 0; k < 16; k++) { const used = k % 3 === 0; h += R(470 + k*cw, y, cw - 2, 26, used ? 'fd' : 'box2', used ? '' : 'style="stroke-dasharray:2 2"'); }
+      for (let L = 0; L < 16 / W; L++) h += `<rect x="${470 + L*W*cw - 1}" y="${y - 3}" width="${W*cw}" height="32" rx="4" class="nofill" style="stroke:var(--fg);stroke-width:2"/>`;
+      const lines = new Set([0,3,6,9,12,15].map(k => Math.floor(k / W))).size;
+      h += T(470, y + 46, `${lines} line${lines > 1 ? 's' : ''} touched → ${lines} miss${lines > 1 ? 'es' : ''} + ${6 - lines} hits · ${W > 1 ? Math.round((1 - 6 / 16) * 100) + '% of fetched words unused' : 'no waste'}`, 'xs');
+    });
+    sp.innerHTML = h; }
+})();
+putBF($('#bf-example'), 32, 4, 'Ripes address split, direct-mapped preset (S = 32, W = 4)');
+
+/* ================================================================
+   Traces
+   ================================================================ */
+function synthTrace(off, dStride, order2){
+  const t = [];
+  for (let i = 0; i < 64; i++) {
+    t.push({t:'W', addr:BASE + off.a + 4*i, arr:'a', el:i});
+    t.push({t:'W', addr:BASE + off.b + 4*i, arr:'b', el:i});
+    t.push({t:'W', addr:BASE + off.c + 4*i, arr:'c', el:i});
+    t.push({t:'W', addr:BASE + off.d + 4*dStride*i, arr:'d', el:dStride*i});
+  }
+  for (let i = 0; i < 64; i++) for (const x of order2) {
+    if (x === 'b') t.push({t:'R', addr:BASE + off.b + 4*i, arr:'b', el:i});
+    if (x === 'a') t.push({t:'W', addr:BASE + off.a + 4*i, arr:'a', el:i});
+    if (x === 'd') t.push({t:'R', addr:BASE + off.d + 4*dStride*i, arr:'d', el:dStride*i});
+    if (x === 'c') t.push({t:'W', addr:BASE + off.c + 4*i, arr:'c', el:i});
+  }
+  return finishTrace(t, {a:BASE+off.a, b:BASE+off.b, c:BASE+off.c, d:BASE+off.d});
+}
+function finishTrace(t, starts){
+  // loop number: loop 2 starts at the first repeated address
+  const seen = new Set(); let l2 = t.length;
+  for (let k = 0; k < t.length; k++) { if (seen.has(t[k].addr)) { l2 = k; break; } seen.add(t[k].addr); }
+  t.forEach((x, k) => x.loop = k < l2 ? 1 : 2);
+  // per-array address lists in loop-1 order (for live markers)
+  const live = {}; for (const x of t) { if (x.loop !== 1) break; (live[x.arr] = live[x.arr] || []).push(x.addr); }
+  return {acc: t, l2, starts, live};
+}
+const DEF_OFF = {a:0, b:256, c:512, d:768};
+let TRACE = synthTrace(DEF_OFF, 3, ['b','a','d','c']);
+let TRACE_NAME = 'C order';
+
+/* ================================================================
+   Ripes-faithful cache simulator (port of CacheSim::access)
+   ================================================================ */
+function simulate(cfg, trace, upto){
+  const {S, A, W} = cfg, wb = cfg.wh === 'wb', walloc = cfg.wm === 'wa', lru = cfg.rp === 'lru';
+  const wbits = lg(W), sbits = lg(S);
+  const lines = new Map();
+  let hits = 0, misses = 0, wbs = 0, rd = 0, wr = 0, seed = 12345;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed; };
+  const log = [];
+  const seenLines = new Set(); const fa = []; const faCap = S * A;
+  const n = upto === undefined ? trace.acc.length : Math.min(upto, trace.acc.length);
+  for (let k = 0; k < n; k++) {
+    const x = trace.acc[k]; const addr = x.addr & ~3;
+    const set = (addr >>> (2 + wbits)) & (S - 1), tag = addr >>> (2 + wbits + sbits), lineAddr = addr >>> (2 + wbits);
+    if (x.t === 'R') rd++; else wr++;
+    let L = lines.get(set); if (!L) { L = []; lines.set(set, L); }
+    let way = -1; for (let i = 0; i < L.length; i++) if (L[i] && L[i].valid && L[i].tag === tag) { way = i; break; }
+    const hit = way >= 0; let isWB = false, evicted = null, idx = way;
+    // 3C classification via fully-associative LRU shadow with the same number of lines
+    let type = '';
+    const faPos = fa.indexOf(lineAddr);
+    if (!hit) type = !seenLines.has(lineAddr) ? 'compulsory' : (faPos >= 0 ? 'conflict' : 'capacity');
+    if (faPos >= 0) fa.splice(faPos, 1); fa.push(lineAddr); if (fa.length > faCap) fa.shift();
+    seenLines.add(lineAddr);
+    if (hit) hits++;
+    else {
+      misses++;
+      if (x.t === 'R' || walloc) {
+        for (let i = 0; i < A; i++) if (!L[i]) L[i] = {valid:false, tag:-1, dirty:false, lru:0xFFFFFFFF, line:-1};
+        let w = -1;
+        if (A === 1) w = 0;
+        else { for (let i = 0; i < A; i++) if (!L[i].valid) { w = i; break; }
+          if (w < 0) { if (lru) { for (let i = 0; i < A; i++) if (L[i].lru === A - 1) { w = i; break; } } else w = rnd() % A; } }
+        const v = L[w];
+        if (v.valid) { evicted = {line:v.line, dirty:v.dirty}; if (v.dirty) isWB = true; }
+        L[w] = {valid:true, tag, dirty:false, lru:0xFFFFFFFF, line:lineAddr};
+        idx = w;
+      }
+    }
+    const writeMissNoAlloc = !hit && x.t === 'W' && !walloc;
+    if (!writeMissNoAlloc) {
+      if (x.t === 'W' && wb) L[idx].dirty = true;
+      if (lru) { const pre = L[idx].lru; for (const v of L) if (v && v.valid && v.lru < pre) v.lru++; L[idx].lru = 0; }
+    } else isWB = true;
+    if (x.t === 'W' && !wb) isWB = true;
+    if (isWB) wbs++;
+    log.push({hit, set, way:idx, tag, isWB, evicted, type, noalloc:writeMissNoAlloc});
+  }
+  return {hits, misses, wbs, rd, wr, log, lines};
+}
+function ripesSize(cfg){
+  const e = cfg.S * cfg.A, tb = 32 - 2 - lg(cfg.W) - lg(cfg.S);
+  const parts = {valid:e, dirty:cfg.wh === 'wb' ? e : 0, lru:cfg.rp === 'lru' ? Math.ceil(Math.log2(cfg.A)) * e : 0, tag:tb * e, data:32 * e * cfg.W};
+  return {parts, total:Object.values(parts).reduce((a,b) => a+b, 0), tb};
+}
+// describe a line address (word-line index) by array range
+function lineLabel(lineAddr, W){
+  const startB = lineAddr * W * 4, endB = startB + W * 4 - 1;
+  const st = TRACE.starts; const out = [];
+  for (const a of ARR) { if (st[a] === undefined) continue;
+    const s0 = st[a], s1 = s0 + (a === 'd' ? 768 : 256) - 1;
+    const lo = Math.max(startB, s0), hi = Math.min(endB, s1);
+    if (lo <= hi) out.push({a, from:Math.floor((lo - s0) / 4), to:Math.floor((hi - s0) / 4)}); }
+  return out;
+}
+function lineText(lineAddr, W){
+  const L = lineLabel(lineAddr, W);
+  if (!L.length) return {cls:'o', txt:hex(lineAddr * W * 4, 8)};
+  return {cls:L[0].a, txt:L.map(p => p.from === p.to ? `${p.a}[${p.from}]` : `${p.a}[${p.from}–${p.to}]`).join(' + ')};
+}
+
+/* ================================================================
+   Simulator UI
+   ================================================================ */
+const cfg = {S:32, A:1, W:4, wh:'wb', wm:'wa', rp:'lru'};
+['#c-s','#c-a','#c-w'].forEach(id => { $(id).innerHTML = POW.map(v => `<option value="${v}">${v}</option>`).join(''); });
+const PRESETS = [{n:'32-entry 4-word direct-mapped', S:32, A:1, W:4}, {n:'32-entry 4-word fully associative', S:1, A:32, W:4}, {n:'32-entry 4-word 2-way set associative', S:16, A:2, W:4}];
+PRESETS.forEach(p => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Preset: ' + p.n; b.addEventListener('click', () => setCfg({S:p.S, A:p.A, W:p.W, wh:'wb', wm:'wa', rp:'lru'})); $('#sim-presets').appendChild(b); });
+function setCfg(c, scroll){ Object.assign(cfg, c); $('#c-s').value = cfg.S; $('#c-a').value = cfg.A; $('#c-w').value = cfg.W; $('#c-wh').value = cfg.wh; $('#c-wm').value = cfg.wm; $('#c-rp').value = cfg.rp; runSim(); if (scroll) $('#sim').scrollIntoView({behavior:'smooth'}); }
+['#c-s','#c-a','#c-w','#c-wh','#c-wm','#c-rp'].forEach(id => $(id).addEventListener('change', () => { cfg.S = +$('#c-s').value; cfg.A = +$('#c-a').value; cfg.W = +$('#c-w').value; cfg.wh = $('#c-wh').value; cfg.wm = $('#c-wm').value; cfg.rp = $('#c-rp').value; runSim(); }));
+
+let RES = null, STEP = 0, playT = null;
+function runSim(){
+  RES = simulate(cfg, TRACE);
+  const words = cfg.S * cfg.A * cfg.W, bits = words * 32, over = bits > 8192, sz = ripesSize(cfg);
+  const lap = cfg.S * cfg.W * 4;
+  $('#c-ripes').innerHTML = `In Ripes: 2ᴺ Sets = <b>${lg(cfg.S)}</b> · 2ᴺ Words per Line = <b>${lg(cfg.W)}</b> · Ways = <b>${cfg.A}</b> <span class="muted">(v2.2.6: 2ᴺ Ways = ${lg(cfg.A)})</span> · expected <b>Size (bits) = ${sz.total.toLocaleString('en-US')}</b> = ${sz.parts.valid} V + ${sz.parts.dirty} D + ${sz.parts.lru} LRU + ${sz.parts.tag} tag + ${sz.parts.data} data`;
+  $('#c-budget').innerHTML = `<div class="small" style="margin-top:8px">Data: <b>${bits.toLocaleString('en-US')}</b> / 8192 bits · C = ${words * 4} B · ${cfg.S * cfg.A} lines · lap length S·W·4 = ${lap} B ${over ? '<span class="pill miss">over budget for (b)</span>' : words === 256 ? '<span class="pill hit">full budget</span>' : '<span class="pill mut">within budget</span>'} ${cfg.wh === 'wb' && cfg.wm === 'wa' && cfg.rp === 'lru' ? '' : '<span class="pill warn">(b) requires write-back + write-allocate + LRU</span>'}</div><div class="meter ${over ? 'over' : ''}"><i style="width:${Math.min(100, bits / 8192 * 100)}%"></i></div>`;
+  putBF($('#c-bf'), cfg.S, cfg.W, `Address split: tag ${32 - 2 - lg(cfg.W) - lg(cfg.S)} · set ${lg(cfg.S)} · word ${lg(cfg.W)} · byte 2`);
+  const N = TRACE.acc.length, rate = RES.hits / Math.max(1, RES.hits + RES.misses) * 100;
+  $('#r-stats').innerHTML = `<div class="stat hit"><div class="v">${RES.hits}</div><div class="k">Hits</div></div><div class="stat miss"><div class="v">${RES.misses}</div><div class="k">Misses</div></div><div class="stat"><div class="v">${RES.wbs}</div><div class="k">Writebacks</div></div><div class="stat"><div class="v">${fmt(rate, 2)}%</div><div class="k">Hit rate</div></div><div class="stat"><div class="v" style="font-size:1rem">${RES.rd} R · ${RES.wr} W</div><div class="k">${N} accesses</div></div>`;
+  drawLanes(); drawTable(); draw3C();
+  $('#st-r').max = N; $('#st-max').textContent = N; setStep(Math.min(STEP, N));
+  $('#nb-added').textContent = '';
+  if (window.__lattice) window.__lattice();
+}
+
+function drawLanes(){
+  const N = TRACE.acc.length, lanes = ARR.filter(a => TRACE.acc.some(x => x.arr === a)).concat(TRACE.acc.some(x => !ARR.includes(x.arr)) ? ['?'] : []);
+  const Wd = 900, L = 56, Rr = 12, top = 26, lh = 34, H = top + lanes.length * lh + 26;
+  const px = (Wd - L - Rr) / N;
+  let h = '';
+  lanes.forEach((a, r) => { const y = top + r * lh; h += R(L, y, Wd - L - Rr, 22, 'box2', 'style="opacity:.5"') + T(L - 8, y + 16, a === '?' ? 'other' : a, 'sm b mono ' + (a === '?' ? '' : 't' + a), 'end'); });
+  let hp = '', mp = '', wp = '';
+  TRACE.acc.forEach((x, k) => { const r = lanes.indexOf(ARR.includes(x.arr) ? x.arr : '?'), y = top + r * lh, xx = (L + k * px).toFixed(2), w = Math.max(px - 0.3, 0.8).toFixed(2), lg_ = RES.log[k];
+    (lg_.hit ? (hp += `M${xx},${y}h${w}v22h-${w}z`) : (mp += `M${xx},${y}h${w}v22h-${w}z`));
+    if (lg_.isWB) wp += `M${xx},${y - 5}h${w}v4h-${w}z`; });
+  h += `<path d="${hp}" style="fill:var(--hit)"/><path d="${mp}" style="fill:var(--miss)"/><path d="${wp}" class="solid-fg"/>`;
+  if (TRACE.l2 < N) { const x = L + TRACE.l2 * px; h += `<line x1="${x}" x2="${x}" y1="10" y2="${H - 18}" class="lnm dash"/>` + T(L + TRACE.l2 * px / 2, 16, 'loop 1', 'xs mut', 'middle') + T(x + (Wd - Rr - x) / 2, 16, 'loop 2', 'xs mut', 'middle'); }
+  h += `<line id="lane-cur" x1="${L}" x2="${L}" y1="20" y2="${H - 18}" class="lna" style="stroke-width:1.5"/>`;
+  h += `<rect id="lane-hit" x="${L}" y="20" width="${Wd - L - Rr}" height="${H - 38}" fill="transparent" style="cursor:pointer"/>`;
+  h += T(L, H - 4, '0', 'xs mut') + T(Wd - Rr, H - 4, String(N), 'xs mut', 'end') + T((L + Wd - Rr) / 2, H - 4, 'access number (program order)', 'xs mut', 'middle');
+  $('#r-lanes').innerHTML = `<svg class="dg mw640" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Hit or miss for each of the ${N} accesses, one lane per array: ${RES.hits} hits, ${RES.misses} misses.">${h}</svg>`;
+  const hitbox = $('#lane-hit'); hitbox.addEventListener('click', ev => { const svg = hitbox.ownerSVGElement, pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); setStep(Math.max(1, Math.min(N, Math.round((p.x - L) / px) + 1))); });
+  window.__lanePx = px; window.__laneL = L;
+}
+function drawTable(){
+  const rows = {}; const keys = [];
+  TRACE.acc.forEach((x, k) => { const a = ARR.includes(x.arr) ? x.arr : 'other'; if (!rows[a]) { rows[a] = {m1:0, m2:0, h:0, wb:0, n:0}; keys.push(a); } const r = rows[a], lgx = RES.log[k]; r.n++; if (lgx.hit) r.h++; else (x.loop === 1 ? r.m1++ : r.m2++); if (lgx.isWB) r.wb++; });
+  keys.sort((p, q) => ARR.indexOf(p) - ARR.indexOf(q));
+  let h = '<thead><tr><th>array</th><th class="num">miss loop 1</th><th class="num">miss loop 2</th><th class="num">misses</th><th class="num">hits</th><th class="num">caused WB</th></tr></thead><tbody>';
+  let t = {m1:0, m2:0, h:0, wb:0};
+  keys.forEach(a => { const r = rows[a]; t.m1 += r.m1; t.m2 += r.m2; t.h += r.h; t.wb += r.wb; h += `<tr><td class="${ARR.includes(a) ? 'ar-' + a : ''}">${a}</td><td class="num">${r.m1}</td><td class="num">${r.m2}</td><td class="num"><b>${r.m1 + r.m2}</b></td><td class="num">${r.h}</td><td class="num">${r.wb}</td></tr>`; });
+  h += `<tr><td><b>total</b></td><td class="num">${t.m1}</td><td class="num">${t.m2}</td><td class="num"><b>${t.m1 + t.m2}</b></td><td class="num">${t.h}</td><td class="num">${t.wb}</td></tr></tbody>`;
+  $('#r-tab').innerHTML = h;
+}
+function draw3C(){
+  const c = {compulsory:0, capacity:0, conflict:0}; RES.log.forEach(l => { if (!l.hit) c[l.type]++; });
+  const tot = Math.max(1, RES.misses);
+  const seg = (k, cls, lab) => c[k] ? `<div class="sbar-seg ${cls}" style="width:${c[k] / tot * 100}%" title="${lab}: ${c[k]}"><span>${lab} ${c[k]}</span></div>` : '';
+  $('#r-3c').innerHTML = `<div class="sbar" style="grid-template-columns:0 minmax(0,1fr) 54px"><div></div><div class="sbar-track">${seg('compulsory','seg-acc','compulsory')}${seg('capacity','seg-vpn','capacity')}${seg('conflict','seg-tag','conflict')}</div><div class="sbar-v mono">${RES.misses}</div></div>
+  <p class="small"><b>${c.compulsory}</b> compulsory (first touch of a line: the floor for W = ${cfg.W}), <b>${c.capacity}</b> capacity (a fully associative cache with ${cfg.S * cfg.A} lines would also miss), <b>${c.conflict}</b> conflict (caused only by sets being too small).${cfg.wm === 'nwa' ? ' <i>With no-write-allocate, store misses never load the line, so this breakdown is only indicative.</i>' : ''}</p>`;
+}
+
+/* -------- step view -------- */
+function setStep(n){
+  STEP = n; $('#st-r').value = n; $('#st-n').textContent = n;
+  const N = TRACE.acc.length;
+  const cur = $('#lane-cur'); if (cur) { const x = window.__laneL + Math.max(0, n - 0.5) * window.__lanePx; cur.setAttribute('x1', x); cur.setAttribute('x2', x); }
+  const st = simulate(cfg, TRACE, n);
+  const last = n > 0 ? st.log[n - 1] : null, acc = n > 0 ? TRACE.acc[n - 1] : null;
+  if (acc) {
+    const lab = ARR.includes(acc.arr) ? `${acc.arr}[${acc.el}]` : 'other';
+    let msg = `<b>#${n}</b> · loop ${acc.loop} · ${acc.t === 'R' ? 'load' : 'store'} <span class="${ARR.includes(acc.arr) ? 'ar-' + acc.arr : ''}">${lab}</span> @ <span class="mono">${hex(acc.addr)}</span> → set <b>${last.set}</b>, tag <span class="mono">${hex(last.tag, 1)}</span>: `;
+    if (last.hit) msg += `<b style="color:var(--hit)">HIT</b> in way ${last.way}${acc.t === 'W' && cfg.wh === 'wb' ? ', line marked dirty' : ''}${acc.t === 'W' && cfg.wh === 'wt' ? ', written through (writeback +1)' : ''}.`;
+    else if (last.noalloc) msg += `<b style="color:var(--miss)">MISS</b> (${last.type}): no-write-allocate, so the word is written to memory and not cached (writeback +1).`;
+    else { msg += `<b style="color:var(--miss)">MISS</b> (${last.type}) → loaded into way ${last.way}`;
+      if (last.evicted) { const e = lineText(last.evicted.line, cfg.W); msg += `, evicting <b>${e.txt}</b>${last.evicted.dirty ? ' (dirty → <b>writeback +1</b>)' : ' (clean)'}`; }
+      msg += acc.t === 'W' && cfg.wh === 'wb' ? ', marked dirty.' : '.'; }
+    $('#st-msg').className = 'msg ' + (last.hit ? 'hit' : 'miss'); $('#st-msg').innerHTML = msg;
+  } else { $('#st-msg').className = 'msg'; $('#st-msg').textContent = `Empty cache before the first access. ${N} accesses to replay.`; }
+  // cache view
+  const sets = [...Array(cfg.S).keys()];
+  const used = cfg.S > 64 ? sets.filter(s => st.lines.has(s) || (last && last.set === s)) : sets;
+  let h = cfg.S > 64 ? `<div class="small muted" style="padding:6px 10px">${cfg.S} sets: showing only the ${used.length} sets in use so far.</div>` : '';
+  for (const s of used) {
+    const L = st.lines.get(s) || [];
+    let ws = '';
+    for (let w = 0; w < cfg.A; w++) { const v = L[w];
+      const here = last && last.set === s && last.way === w;
+      if (!v || !v.valid) { ws += `<div class="wchip inv ${here ? (last.hit ? 'hit' : 'miss') : ''}">way ${w}: —</div>`; continue; }
+      const lt = lineText(v.line, cfg.W);
+      ws += `<div class="wchip ${lt.cls} ${here ? (last.hit ? 'hit' : 'miss') : ''}" title="tag ${hex(v.tag,1)}"><b>${lt.txt}</b><br><span class="lru">${cfg.rp === 'lru' && cfg.A > 1 ? 'LRU ' + v.lru : 'way ' + w}</span>${v.dirty ? ' <span class="dty">D</span>' : ''}</div>`;
+    }
+    h += `<div class="cset ${last && last.set === s ? 'cur' : ''}"><div class="sidx">set ${s}</div><div class="ways">${ws}</div></div>`;
+  }
+  $('#st-cache').innerHTML = h;
+  const cs = $('#st-cache .cset.cur'); if (cs && playT) cs.scrollIntoView({block:'nearest'});
+}
+$('#st-r').addEventListener('input', e => setStep(+e.target.value));
+$('#st-prev').addEventListener('click', () => setStep(Math.max(0, STEP - 1)));
+$('#st-next').addEventListener('click', () => setStep(Math.min(TRACE.acc.length, STEP + 1)));
+$('#st-nextmiss').addEventListener('click', () => { for (let k = STEP; k < TRACE.acc.length; k++) if (!RES.log[k].hit) { setStep(k + 1); return; } });
+function stopPlay(){ if (playT) { clearInterval(playT); playT = null; } $('#st-play').textContent = 'Play'; }
+$('#st-play').addEventListener('click', () => { if (playT) { stopPlay(); return; } if (STEP >= TRACE.acc.length) setStep(0); $('#st-play').textContent = 'Pause'; playT = setInterval(() => { if (STEP >= TRACE.acc.length) { stopPlay(); return; } setStep(STEP + 1); }, 70); });
+
+/* ================================================================
+   Trace selection, what-if layout, asm interpreter
+   ================================================================ */
+function setTrace(tr, name, msg){ TRACE = tr; TRACE_NAME = name; $('#tr-msg').innerHTML = msg; runSim(); drawCompulsory(); drawFold(); }
+function defaultMsg(order){ return `Trace: <b>${order}</b>, derived from the handout's C code with <code>buffer</code> at <span class="mono">0x10000000</span> and a, b, c, d at offsets 0, 256, 512, 768 → <b>512 accesses</b> (128 loads, 384 stores). If your <code>workload.asm</code> orders loop 2 differently, results can differ: paste it to be exact.`; }
+$$('#tr-tabs .btn').forEach(b => b.addEventListener('click', () => {
+  $$('#tr-tabs .btn').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  $('#tr-asm').hidden = b.dataset.tr !== 'asm'; $('#tr-custom').hidden = b.dataset.tr !== 'custom';
+  if (b.dataset.tr === 'c') setTrace(synthTrace(DEF_OFF, 3, ['b','a','d','c']), 'C order', defaultMsg('C statement order (loop 2: load b, store a, load d, store c)'));
+  if (b.dataset.tr === 'l') setTrace(synthTrace(DEF_OFF, 3, ['b','d','a','c']), 'loads first', defaultMsg('loads first (loop 2: load b, load d, store a, store c)'));
+  if (b.dataset.tr === 'asm') $('#tr-msg').innerHTML = 'Paste the program and press <b>Assemble &amp; trace</b>. Until then the previous trace stays active.';
+  if (b.dataset.tr === 'custom') $('#tr-msg').innerHTML = 'Edit the layout and press <b>Apply layout</b>.';
+}));
+$('#cu-apply').addEventListener('click', () => {
+  const off = {a:+$('#cu-a').value || 0, b:+$('#cu-b').value || 0, c:+$('#cu-c').value || 0, d:+$('#cu-d').value || 0}, st = Math.max(1, +$('#cu-st').value || 3);
+  for (const k in off) off[k] = Math.max(0, Math.round(off[k] / 4) * 4);
+  setTrace(synthTrace(off, st, ['b','a','d','c']), 'what-if', `Trace: <b>what-if layout</b>: a@${off.a}, b@${off.b}, c@${off.c}, d@${off.d}, d stride ${st} words (${st*4} B), C statement order. This is <b>not</b> the lab workload. Use it only to reason about question (c).`);
+});
+
+/* ---- tiny RV32I assembler + interpreter (enough for workload.asm) ---- */
+const REG = {zero:0, ra:1, sp:2, gp:3, tp:4, t0:5, t1:6, t2:7, s0:8, fp:8, s1:9, a0:10, a1:11, a2:12, a3:13, a4:14, a5:15, a6:16, a7:17, s2:18, s3:19, s4:20, s5:21, s6:22, s7:23, s8:24, s9:25, s10:26, s11:27, t3:28, t4:29, t5:30, t6:31};
+function assembleAndRun(src){
+  const lines = src.replace(/\r/g, '').split('\n');
+  const labels = {}, equ = {}, text = [], data = new Map();
+  let sec = 'text', dptr = 0x10000000;
+  const dataLabels = [];
+  const num = (s, allowLabel) => {
+    s = s.trim();
+    let m;
+    if ((m = s.match(/^%hi\((.+)\)$/))) { const v = num(m[1], true); return ((v + 0x800) >>> 12) & 0xFFFFF; }
+    if ((m = s.match(/^%lo\((.+)\)$/))) { const v = num(m[1], true); return ((v & 0xFFF) << 20) >> 20; }
+    if ((m = s.match(/^(.+?)\s*([+-])\s*(\w+)$/)) && !/^-?\d+$/.test(s) && !/^-?0x/i.test(s)) { const a = num(m[1], true), b = num(m[3], true); return m[2] === '+' ? a + b : a - b; }
+    if (/^-?0x[0-9a-f]+$/i.test(s)) return parseInt(s, 16);
+    if (/^-?0b[01]+$/i.test(s)) return (s[0] === '-' ? -1 : 1) * parseInt(s.replace(/^-?0b/i, ''), 2);
+    if (/^-?\d+$/.test(s)) return parseInt(s, 10);
+    if (/^'.'$/.test(s)) return s.charCodeAt(1);
+    if (s in equ) return equ[s];
+    if (allowLabel && s in labels) return labels[s].addr;
+    throw new Error(`cannot read the value "${s}"`);
+  };
+  const putBytes = (v, n) => { for (let i = 0; i < n; i++) data.set(dptr + i, (v >>> (8 * i)) & 255); dptr += n; };
+  // pass 1: labels, data, text slots
+  const pending = [];
+  lines.forEach((raw, ln) => {
+    let line = raw.replace(/(^|[^'])#.*$/, '$1').replace(/\/\/.*$/, '').trim();
+    while (true) { const m = line.match(/^([A-Za-z_.$][\w.$]*)\s*:\s*(.*)$/); if (!m) break;
+      labels[m[1]] = sec === 'text' ? {addr:text.length * 4, slot:text.length, sec} : {addr:dptr, sec}; if (sec !== 'text') dataLabels.push({name:m[1], addr:dptr}); line = m[2].trim(); }
+    if (!line) return;
+    const dm = line.match(/^\.(\w+)\s*(.*)$/);
+    if (dm) { const d = dm[1].toLowerCase(), arg = dm[2].trim();
+      if (d === 'text') { sec = 'text'; return; }
+      if (d === 'data' || d === 'rodata' || d === 'bss' || d === 'sdata') { sec = 'data'; return; }
+      if (d === 'section') { sec = /text/.test(arg) ? 'text' : 'data'; return; }
+      if (d === 'equ' || d === 'set' || d === 'eqv') { const [k, v] = arg.split(',').map(s => s.trim()); equ[k] = num(v); return; }
+      if (['globl','global','type','size','file','option','ident','attribute','p2align_ignore'].includes(d)) return;
+      if (sec === 'text') return;
+      if (d === 'word' || d === 'half' || d === 'byte' || d === '2byte' || d === '4byte') { const n = d === 'word' || d === '4byte' ? 4 : d === 'half' || d === '2byte' ? 2 : 1;
+        arg.split(',').map(s => s.trim()).filter(Boolean).forEach(s => { const at = dptr; putBytes(0, n); pending.push({at, n, expr:s}); }); return; }
+      if (d === 'zero' || d === 'space' || d === 'skip') { putBytes(0, num(arg.split(',')[0])); return; }
+      if (d === 'align' || d === 'p2align') { const a = 1 << num(arg.split(',')[0]); while (dptr % a) putBytes(0, 1); return; }
+      if (d === 'balign') { const a = num(arg.split(',')[0]); while (dptr % a) putBytes(0, 1); return; }
+      if (d === 'string' || d === 'asciz' || d === 'ascii') { const s = JSON.parse(arg); for (const ch of s) putBytes(ch.charCodeAt(0), 1); if (d !== 'ascii') putBytes(0, 1); return; }
+      throw new Error(`line ${ln + 1}: unsupported directive .${d}`);
+    }
+    if (sec !== 'text') throw new Error(`line ${ln + 1}: instruction outside .text`);
+    const sp = line.search(/\s/); const op = (sp < 0 ? line : line.slice(0, sp)).toLowerCase();
+    const args = sp < 0 ? [] : line.slice(sp).split(',').map(s => s.trim()).filter(s => s.length);
+    text.push({op, args, ln:ln + 1});
+  });
+  pending.forEach(p => { const v = num(p.expr, true); for (let i = 0; i < p.n; i++) data.set(p.at + i, (v >>> (8 * i)) & 255); });
+  // execution
+  const x = new Int32Array(32); x[2] = 0x7FFFFFF0; x[3] = 0x10008000;
+  const mem = data; const acc = [];
+  const rg = s => { s = s.trim().toLowerCase(); if (/^x([0-9]|[12][0-9]|3[01])$/.test(s)) return +s.slice(1); if (s in REG) return REG[s]; throw new Error(`"${s}" is not a register`); };
+  const target = s => { s = s.trim(); if (s in labels && labels[s].sec === 'text') return labels[s].slot; throw new Error(`unknown label "${s}"`); };
+  const memop = s => { const m = s.match(/^(.*)\((.+)\)$/); if (m) return (m[1].trim() ? num(m[1], true) : 0) + x[rg(m[2])]; return num(s, true); };
+  const ld = (a, n, sgn) => { let v = 0; for (let i = 0; i < n; i++) v |= (mem.get(a + i) || 0) << (8 * i); if (n < 4 && sgn) v = (v << (32 - 8 * n)) >> (32 - 8 * n); return v | 0; };
+  const st = (a, v, n) => { for (let i = 0; i < n; i++) mem.set(a + i, (v >>> (8 * i)) & 255); };
+  let pc = 0, steps = 0; const MAX = 3000000;
+  const set = (r, v) => { if (r) x[r] = v | 0; };
+  while (pc >= 0 && pc < text.length) {
+    if (++steps > MAX) throw new Error('stopped after 3,000,000 instructions (infinite loop?)');
+    const {op, args: a, ln} = text[pc]; let next = pc + 1;
+    const U = v => v >>> 0;
+    try {
+      switch (op) {
+        case 'add': set(rg(a[0]), x[rg(a[1])] + x[rg(a[2])]); break;
+        case 'sub': set(rg(a[0]), x[rg(a[1])] - x[rg(a[2])]); break;
+        case 'and': set(rg(a[0]), x[rg(a[1])] & x[rg(a[2])]); break;
+        case 'or': set(rg(a[0]), x[rg(a[1])] | x[rg(a[2])]); break;
+        case 'xor': set(rg(a[0]), x[rg(a[1])] ^ x[rg(a[2])]); break;
+        case 'sll': set(rg(a[0]), x[rg(a[1])] << (x[rg(a[2])] & 31)); break;
+        case 'srl': set(rg(a[0]), x[rg(a[1])] >>> (x[rg(a[2])] & 31)); break;
+        case 'sra': set(rg(a[0]), x[rg(a[1])] >> (x[rg(a[2])] & 31)); break;
+        case 'slt': set(rg(a[0]), x[rg(a[1])] < x[rg(a[2])] ? 1 : 0); break;
+        case 'sltu': set(rg(a[0]), U(x[rg(a[1])]) < U(x[rg(a[2])]) ? 1 : 0); break;
+        case 'mul': set(rg(a[0]), Math.imul(x[rg(a[1])], x[rg(a[2])])); break;
+        case 'div': { const d = x[rg(a[2])]; set(rg(a[0]), d ? Math.trunc(x[rg(a[1])] / d) : -1); break; }
+        case 'divu': { const d = U(x[rg(a[2])]); set(rg(a[0]), d ? Math.floor(U(x[rg(a[1])]) / d) : -1); break; }
+        case 'rem': { const d = x[rg(a[2])]; set(rg(a[0]), d ? x[rg(a[1])] % d : x[rg(a[1])]); break; }
+        case 'remu': { const d = U(x[rg(a[2])]); set(rg(a[0]), d ? U(x[rg(a[1])]) % d : x[rg(a[1])]); break; }
+        case 'addi': set(rg(a[0]), x[rg(a[1])] + num(a[2], true)); break;
+        case 'andi': set(rg(a[0]), x[rg(a[1])] & num(a[2], true)); break;
+        case 'ori': set(rg(a[0]), x[rg(a[1])] | num(a[2], true)); break;
+        case 'xori': set(rg(a[0]), x[rg(a[1])] ^ num(a[2], true)); break;
+        case 'slti': set(rg(a[0]), x[rg(a[1])] < num(a[2], true) ? 1 : 0); break;
+        case 'sltiu': set(rg(a[0]), U(x[rg(a[1])]) < U(num(a[2], true)) ? 1 : 0); break;
+        case 'slli': set(rg(a[0]), x[rg(a[1])] << (num(a[2]) & 31)); break;
+        case 'srli': set(rg(a[0]), x[rg(a[1])] >>> (num(a[2]) & 31)); break;
+        case 'srai': set(rg(a[0]), x[rg(a[1])] >> (num(a[2]) & 31)); break;
+        case 'lui': set(rg(a[0]), num(a[1], true) << 12); break;
+        case 'auipc': set(rg(a[0]), pc * 4 + (num(a[1], true) << 12)); break;
+        case 'li': set(rg(a[0]), num(a[1], true)); break;
+        case 'la': set(rg(a[0]), num(a[1], true)); break;
+        case 'mv': set(rg(a[0]), x[rg(a[1])]); break;
+        case 'not': set(rg(a[0]), ~x[rg(a[1])]); break;
+        case 'neg': set(rg(a[0]), -x[rg(a[1])]); break;
+        case 'seqz': set(rg(a[0]), x[rg(a[1])] === 0 ? 1 : 0); break;
+        case 'snez': set(rg(a[0]), x[rg(a[1])] !== 0 ? 1 : 0); break;
+        case 'nop': break;
+        case 'lb': case 'lh': case 'lw': case 'lbu': case 'lhu': {
+          const n = op[1] === 'b' ? 1 : op[1] === 'h' ? 2 : 4, ad = memop(a[1]) | 0; acc.push({t:'R', addr:ad >>> 0}); set(rg(a[0]), ld(ad >>> 0, n, !op.endsWith('u'))); break; }
+        case 'sb': case 'sh': case 'sw': {
+          const n = op[1] === 'b' ? 1 : op[1] === 'h' ? 2 : 4, ad = memop(a[1]) | 0; acc.push({t:'W', addr:ad >>> 0}); st(ad >>> 0, x[rg(a[0])], n); break; }
+        case 'beq': if (x[rg(a[0])] === x[rg(a[1])]) next = target(a[2]); break;
+        case 'bne': if (x[rg(a[0])] !== x[rg(a[1])]) next = target(a[2]); break;
+        case 'blt': if (x[rg(a[0])] < x[rg(a[1])]) next = target(a[2]); break;
+        case 'bge': if (x[rg(a[0])] >= x[rg(a[1])]) next = target(a[2]); break;
+        case 'bltu': if (U(x[rg(a[0])]) < U(x[rg(a[1])])) next = target(a[2]); break;
+        case 'bgeu': if (U(x[rg(a[0])]) >= U(x[rg(a[1])])) next = target(a[2]); break;
+        case 'bgt': if (x[rg(a[0])] > x[rg(a[1])]) next = target(a[2]); break;
+        case 'ble': if (x[rg(a[0])] <= x[rg(a[1])]) next = target(a[2]); break;
+        case 'bgtu': if (U(x[rg(a[0])]) > U(x[rg(a[1])])) next = target(a[2]); break;
+        case 'bleu': if (U(x[rg(a[0])]) <= U(x[rg(a[1])])) next = target(a[2]); break;
+        case 'beqz': if (x[rg(a[0])] === 0) next = target(a[1]); break;
+        case 'bnez': if (x[rg(a[0])] !== 0) next = target(a[1]); break;
+        case 'blez': if (x[rg(a[0])] <= 0) next = target(a[1]); break;
+        case 'bgez': if (x[rg(a[0])] >= 0) next = target(a[1]); break;
+        case 'bltz': if (x[rg(a[0])] < 0) next = target(a[1]); break;
+        case 'bgtz': if (x[rg(a[0])] > 0) next = target(a[1]); break;
+        case 'j': next = target(a[0]); break;
+        case 'jal': if (a.length === 1) { set(1, (pc + 1) * 4); next = target(a[0]); } else { set(rg(a[0]), (pc + 1) * 4); next = target(a[1]); } break;
+        case 'call': set(1, (pc + 1) * 4); next = target(a[0]); break;
+        case 'tail': next = target(a[0]); break;
+        case 'jr': next = x[rg(a[0])] >> 2; break;
+        case 'ret': next = x[1] >> 2; break;
+        case 'jalr': { let rd = 1, base, off = 0;
+          if (a.length === 1) base = x[rg(a[0])];
+          else if (a.length === 2) { rd = rg(a[0]); const m = a[1].match(/^(.*)\((.+)\)$/); if (m) { off = m[1].trim() ? num(m[1]) : 0; base = x[rg(m[2])]; } else base = x[rg(a[1])]; }
+          else { rd = rg(a[0]); base = x[rg(a[1])]; off = num(a[2]); }
+          const t = (base + off) & ~1; set(rd, (pc + 1) * 4); next = t >> 2; break; }
+        case 'ecall': { const a7 = x[17]; if (a7 === 10 || a7 === 93) next = -1; break; }
+        case 'ebreak': next = -1; break;
+        case 'fence': break;
+        default: throw new Error(`unsupported instruction "${op}"`);
+      }
+    } catch (e) { throw new Error(`line ${ln}: ${e.message}`); }
+    pc = next;
+  }
+  return {acc, labels, dataLabels, steps};
+}
+$('#asm-run').addEventListener('click', () => {
+  try {
+    const r = assembleAndRun($('#asm-in').value);
+    if (!r.acc.length) throw new Error('the program ran but made no loads or stores');
+    // name arrays
+    const lab = r.labels; let starts = {};
+    if (['a','b','c','d'].every(k => lab[k] && lab[k].sec !== 'text')) ARR.forEach(k => starts[k] = lab[k].addr);
+    else { const buf = lab.buffer && lab.buffer.sec !== 'text' ? lab.buffer.addr : (r.dataLabels[0] ? r.dataLabels[0].addr : 0x10000000); starts = {a:buf, b:buf + 256, c:buf + 512, d:buf + 768}; }
+    const t = r.acc.map(v => { let arr = '?', el = 0; for (const k of ARR) { const s0 = starts[k], s1 = s0 + (k === 'd' ? 768 : 256); if (v.addr >= s0 && v.addr < s1) { arr = k; el = (v.addr - s0) / 4; } } return {t:v.t, addr:v.addr, arr, el}; });
+    const tr = finishTrace(t, starts);
+    const nR = t.filter(v => v.t === 'R').length, other = t.filter(v => v.arr === '?').length;
+    setTrace(tr, 'workload.asm', `Trace: <b>your workload.asm</b>: ran ${r.steps.toLocaleString('en-US')} instructions, recorded <b>${t.length} data accesses</b> (${nR} loads, ${t.length - nR} stores). Arrays a/b/c/d start at ${ARR.map(k => '<span class="mono">' + hex(starts[k]) + '</span>').join(', ')}.${other ? ` <b>${other}</b> accesses fall outside a–d (e.g. stack) and are shown as "other". Ripes counts them too.` : ''}${t.length !== 512 ? ' <b>Note:</b> not 512 accesses, so this program differs from the handout\'s description.' : ''}`);
+  } catch (e) { $('#tr-msg').innerHTML = `<span style="color:var(--miss)">⚠ ${esc(e.message)}</span>. The previous trace is still active.`; }
+});
+
+/* ================================================================
+   Compulsory floor chart (from current trace)
+   ================================================================ */
+function drawCompulsory(){
+  const rows = POW.map(W => { const s = new Set(TRACE.acc.map(v => Math.floor((v.addr & ~3) / (4 * W)))); return {W, lines:s.size, bytes:s.size * W * 4}; });
+  const Wd = 900, H = 250, half = 430;
+  const panel = (ox, title, key, mx, ref, refLab, unit) => {
+    const L = ox + 44, Rr = ox + half - 10, top = 34, B = H - 34, bw = (Rr - L) / rows.length;
+    let h = T(ox + 4, 18, title, 'sm b');
+    for (let v = 0; v <= mx; v += mx / 4) { const y = B - v / mx * (B - top); h += `<line class="grid" x1="${L}" x2="${Rr}" y1="${y}" y2="${y}"/>` + T(L - 6, y + 4, Math.round(v), 'xs mut', 'end'); }
+    rows.forEach((r, i) => { const v = r[key], hgt = Math.min(v, mx) / mx * (B - top), x = L + i * bw + 4;
+      h += `<rect x="${x}" y="${B - hgt}" width="${bw - 8}" height="${hgt}" rx="3" class="${ref !== null && v > ref ? 's2' : 's1'}"><title>W = ${r.W}: ${v} ${unit}</title></rect>` + T(x + (bw - 8) / 2, B - hgt - 5, v, 'xs b', 'middle') + T(x + (bw - 8) / 2, B + 14, r.W, 'xs mono mut', 'middle'); });
+    if (ref !== null) { const y = B - ref / mx * (B - top); h += `<line x1="${L}" x2="${Rr}" y1="${y}" y2="${y}" class="lnx dash"/>` + T(Rr, y - 5, refLab, 'xs b c-miss', 'end'); }
+    h += T((L + Rr) / 2, H - 4, 'W (words per line)', 'xs mut', 'middle');
+    return h; };
+  const mx1 = Math.max(...rows.map(r => r.lines)), mx2 = Math.max(2048, ...rows.map(r => r.bytes));
+  const svg = `<svg class="dg mw640" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Distinct lines touched for each line size W, which is the compulsory-miss floor: ${rows.map(r => 'W ' + r.W + ': ' + r.lines).join(', ')}. And the bytes needed to hold all of them at once, against the 1024-byte budget.">${panel(0, 'Compulsory-miss floor = distinct lines touched', 'lines', Math.ceil(mx1 / 64) * 64, null, '', 'lines')}${panel(470, 'Bytes needed to keep every touched line', 'bytes', Math.ceil(mx2 / 512) * 512, 1024, '1 KiB budget', 'bytes')}</svg>`;
+  $('#compulsory-chart').innerHTML = svg;
+}
+
+/* ================================================================
+   Fold view
+   ================================================================ */
+['#fv-s','#fv-w','#fv-a'].forEach(id => { $(id).innerHTML = POW.map(v => `<option value="${v}">${v}</option>`).join(''); });
+$('#fv-s').value = 32; $('#fv-w').value = 4; $('#fv-a').value = 1;
+function drawFold(){
+  const S = +$('#fv-s').value, W = +$('#fv-w').value, A = +$('#fv-a').value, i = +$('#fv-i').value; $('#fv-iv').textContent = i;
+  const lineB = W * 4, lap = S * lineB;
+  const addrs = TRACE.acc.map(v => (v.addr & ~3));
+  const lo = Math.min(...addrs), hi = Math.max(...addrs);
+  const lap0 = Math.floor(lo / lap), lapN = Math.floor(hi / lap);
+  const nLaps = lapN - lap0 + 1;
+  // touched lines → array
+  const touched = new Map(); TRACE.acc.forEach(v => { const ln = Math.floor((v.addr & ~3) / lineB); const m = touched.get(ln) || new Set(); m.add(ARR.includes(v.arr) ? v.arr : '?'); touched.set(ln, m); });
+  const shown = Math.min(nLaps, 24);
+  const Wd = 900, L = 78, top = 34, cw = Math.max(2.4, Math.min(26, (Wd - L - 20) / S)), rh = Math.max(10, Math.min(30, 300 / shown)), H = top + shown * rh + 70;
+  let h = '';
+  const step = S <= 32 ? 1 : S <= 64 ? 4 : S <= 128 ? 16 : 32;
+  for (let s = 0; s < S; s += step) h += T(L + s * cw + cw / 2, top - 8, s, 'xs mono mut', 'middle');
+  h += T(L - 8, top - 8, 'set', 'xs mut', 'end');
+  const demand = new Array(S).fill(0);
+  for (let r = 0; r < nLaps; r++) for (let s = 0; s < S; s++) { const ln = (lap0 + r) * S + s; if (touched.has(ln)) demand[s]++; }
+  for (let r = 0; r < shown; r++) { const y = top + r * rh;
+    h += T(L - 8, y + rh / 2 + 4, 'lap ' + r, 'xs mono', 'end');
+    for (let s = 0; s < S; s++) { const ln = (lap0 + r) * S + s, m = touched.get(ln);
+      if (m) { const a = [...m][0]; h += `<rect x="${(L + s * cw).toFixed(2)}" y="${y}" width="${Math.max(1, cw - (cw > 6 ? 2 : 0.4)).toFixed(2)}" height="${rh - 2}" class="${a === '?' ? 'box3' : 'f' + a}"><title>lap ${r}, set ${s}: ${[...m].join('+')}</title></rect>`; }
+      else if (cw > 6) h += `<rect x="${(L + s * cw).toFixed(2)}" y="${y}" width="${cw - 2}" height="${rh - 2}" class="box2" style="opacity:.35"/>`;
+    } }
+  if (shown < nLaps) h += T(L, top + shown * rh + 12, `… ${nLaps - shown} more laps not drawn`, 'xs mut');
+  // demand strip
+  const dy = top + shown * rh + 18;
+  h += T(L - 8, dy + 13, 'lines/set', 'xs mut', 'end');
+  let over = 0;
+  for (let s = 0; s < S; s++) { const d = demand[s]; if (!d) continue; const bad = d > A; if (bad) over++;
+    h += `<rect x="${(L + s * cw).toFixed(2)}" y="${dy}" width="${Math.max(1, cw - (cw > 6 ? 2 : 0.4)).toFixed(2)}" height="18" class="${bad ? 'f-miss' : 'f-hit'}"><title>set ${s}: ${d} different lines compete for ${A} way(s)</title></rect>`;
+    if (cw >= 14) h += T(L + s * cw + cw / 2 - 1, dy + 13, d, 'xs mono b', 'middle'); }
+  // live markers for iteration i
+  const liveSets = {}; let liveTxt = [];
+  ARR.forEach((a, k) => { const lst = TRACE.live[a]; if (!lst || i >= lst.length) return; const ad = lst[i] & ~3, ln = Math.floor(ad / lineB), s = ln % S, r = Math.floor(ln / S) - lap0;
+    (liveSets[s] = liveSets[s] || []).push(a);
+    if (r < shown) { const cx = L + s * cw + cw / 2, cy = top + r * rh + (rh - 2) / 2; h += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${Math.max(4, Math.min(9, rh / 2.4))}" class="s${a}" style="stroke:var(--surface);stroke-width:1.5"/>` + (rh >= 16 && cw >= 14 ? T(cx, cy + 3.5, a, 'xs b', 'middle', 'style="fill:#fff"') : ''); }
+    liveTxt.push(`<span class="ar-${a}">${a}</span>→set ${s}`); });
+  const crowded = Object.entries(liveSets).filter(([s, v]) => v.length > A);
+  h += T(L, dy + 40, `lap = S·W·4 = ${lap} B · line = ${lineB} B · ${nLaps} lap${nLaps > 1 ? 's' : ''} span the touched data · ${over} of ${S} sets have more touched lines than ways (red)`, 'xs');
+  $('#fv-svg').innerHTML = `<svg class="dg mw640" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Fold view for S=${S}, W=${W}, A=${A}.">${h}</svg>`;
+  $('#fv-msg').className = 'msg ' + (crowded.length ? 'miss' : 'hit');
+  $('#fv-msg').innerHTML = `Iteration ${i}: ${liveTxt.join(' · ')}. ` + (crowded.length ? `<b>${crowded.map(([s, v]) => v.join(', ') + ' share set ' + s).join('; ')}</b>, which is more live lines than the ${A} way${A > 1 ? 's' : ''} available, so they evict each other within this iteration.` : `The live lines fit (no set needs more than ${A} way${A > 1 ? 's' : ''} right now).`);
+}
+['#fv-s','#fv-w','#fv-a'].forEach(id => $(id).addEventListener('change', drawFold)); $('#fv-i').addEventListener('input', drawFold);
+$('#fv-load').addEventListener('click', () => setCfg({S:+$('#fv-s').value, A:+$('#fv-a').value, W:+$('#fv-w').value, wh:'wb', wm:'wa', rp:'lru'}, true));
+
+/* ================================================================
+   Notebook (results table for b)
+   ================================================================ */
+let NB = [];
+try { NB = JSON.parse(localStorage.getItem('e3-notebook') || '[]'); if (!Array.isArray(NB)) NB = []; } catch(e) { NB = []; }
+const saveNB = () => { try { localStorage.setItem('e3-notebook', JSON.stringify(NB)); } catch(e) {} };
+const isB = e => e.wh === 'wb' && e.wm === 'wa' && e.rp === 'lru' && e.S * e.A * e.W * 32 <= 8192;
+$('#nb-add').addEventListener('click', () => {
+  const e = {S:cfg.S, A:cfg.A, W:cfg.W, wh:cfg.wh, wm:cfg.wm, rp:cfg.rp, tr:TRACE_NAME, hits:RES.hits, misses:RES.misses, wb:RES.wbs};
+  const dup = NB.findIndex(x => x.S === e.S && x.A === e.A && x.W === e.W && x.wh === e.wh && x.wm === e.wm && x.rp === e.rp && x.tr === e.tr);
+  if (dup >= 0) NB[dup] = e; else NB.push(e);
+  saveNB(); drawNB(); $('#nb-added').textContent = dup >= 0 ? 'Updated in your table ↓' : 'Added to your table ↓';
+});
+function drawNB(){
+  const pol = e => (e.wh === 'wb' ? 'WB' : 'WT') + '·' + (e.wm === 'wa' ? 'WA' : 'NWA') + '·' + (e.rp === 'lru' ? 'LRU' : 'Rnd');
+  const valid = NB.filter(isB); const minM = valid.length ? Math.min(...valid.map(e => e.misses)) : null;
+  let h = '<thead><tr><th>#</th><th class="num">S</th><th class="num">A</th><th class="num">W</th><th class="num">C (B)</th><th>policies</th><th>trace</th><th class="num">hits</th><th class="num">misses</th><th class="num">writebacks</th><th class="num">hit rate</th><th></th></tr></thead><tbody>';
+  if (!NB.length) h += '<tr><td colspan="12" class="muted" style="font-family:var(--sans)">Nothing yet. Configure the simulator above and press "Add to my results table".</td></tr>';
+  NB.forEach((e, k) => { const best = isB(e) && e.misses === minM;
+    h += `<tr class="${best ? 'best' : ''}"><td>${k + 1}</td><td class="num">${e.S}</td><td class="num">${e.A}</td><td class="num">${e.W}</td><td class="num">${e.S * e.A * e.W * 4}</td><td>${pol(e)}${isB(e) ? '' : ' <span class="pill warn">not (b)</span>'}</td><td>${esc(e.tr)}</td><td class="num">${e.hits}</td><td class="num">${e.misses}</td><td class="num">${e.wb}</td><td class="num">${fmt(e.hits / (e.hits + e.misses) * 100, 2)}%</td><td class="del" data-k="${k}" title="remove">✕</td></tr>`; });
+  $('#nb-tab').innerHTML = h + '</tbody>';
+  $$('#nb-tab .del').forEach(td => td.addEventListener('click', () => { NB.splice(+td.dataset.k, 1); saveNB(); drawNB(); }));
+  // checklist
+  const uniq = new Map(); valid.forEach(e => uniq.set(`${e.S},${e.A},${e.W}`, e));
+  const U = [...uniq.values()];
+  const dm = U.some(e => e.A === 1), sa = U.some(e => e.A > 1 && e.S > 1), Ws = new Set(U.map(e => e.W)).size;
+  const full = U.filter(e => e.S * e.A * e.W === 256);
+  const assocPair = full.some(p => full.some(q => q.W === p.W && q.A !== p.A));
+  const linePair = full.some(p => full.some(q => q.A === p.A && q.W !== p.W));
+  const traces = new Set(NB.map(e => e.tr));
+  const ties = minM === null ? [] : U.filter(e => e.misses === minM);
+  const items = [
+    [U.length >= 6, `<b>${U.length}</b> distinct (b)-valid configurations (need ≥ 6; write-back + write-allocate + LRU, S·A·W·32 ≤ 8192)`],
+    [dm, 'includes a <b>direct-mapped</b> design (A = 1)'],
+    [sa, 'includes a <b>set-associative</b> design (A &gt; 1 and S &gt; 1)'],
+    [Ws >= 3, `<b>${Ws}</b> different line sizes W (need ≥ 3)`],
+    [assocPair, 'full-budget pair with the <b>same W, different A</b> (associativity comparison)'],
+    [linePair, 'full-budget pair with the <b>same A, different W</b> (line-size comparison)'],
+    [traces.size <= 1, traces.size <= 1 ? 'all rows use the same trace' : `rows mix traces (${[...traces].map(esc).join(', ')}): compare like with like`]
+  ];
+  let c = items.map(([ok, t]) => `<li class="${ok ? 'ok' : 'no'}">${t}</li>`).join('');
+  if (ties.length) c += `<li class="ok">Fewest misses so far: <b>${minM}</b> → ${ties.map(e => `S=${e.S}, A=${e.A}, W=${e.W}`).join(' · ')}${ties.length > 1 ? ' <b>(tie: report one and name the others)</b>' : ''}</li>`;
+  $('#nb-checks').innerHTML = c;
+  if (window.__lattice) window.__lattice();
+}
+const tableText = sep => { const valid = NB; const head = ['S','A','W','C (bytes)','Hits','Misses','Writebacks','Hit rate'];
+  const rows = valid.map(e => [e.S, e.A, e.W, e.S * e.A * e.W * 4, e.hits, e.misses, e.wb, fmt(e.hits / (e.hits + e.misses) * 100, 2) + '%']);
+  if (sep === 'md') return '| ' + head.join(' | ') + ' |\n|' + head.map(() => '---').join('|') + '|\n' + rows.map(r => '| ' + r.join(' | ') + ' |').join('\n');
+  return head.join(',') + '\n' + rows.map(r => r.join(',')).join('\n'); };
+function copyText(t){ const done = () => { $('#nb-msg').textContent = 'Copied ✓'; setTimeout(() => $('#nb-msg').textContent = '', 1800); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => fallback(t)); else fallback(t);
+  function fallback(s){ const ta = document.createElement('textarea'); ta.value = s; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch(e) { $('#nb-msg').textContent = 'Copy failed: select the table manually.'; } ta.remove(); } }
+$('#nb-copy').addEventListener('click', () => copyText(tableText('md')));
+$('#nb-csv').addEventListener('click', () => copyText(tableText('csv')));
+$('#nb-clear').addEventListener('click', () => { if (!NB.length) return; NB = []; saveNB(); drawNB(); });
+
+/* ================================================================
+   Design-space lattice
+   ================================================================ */
+window.__lattice = function(){
+  const words = +$('#ls-words').value;
+  const Wd = 900, L = 90, top = 40, cw = 86, ch = 44;
+  let h = T(L + 4.5 * cw, 18, 'W = words per line →', 'xs mut', 'middle');
+  POW.forEach((w, i) => h += T(L + i * cw + cw / 2, top - 6, w, 'xs mono b', 'middle'));
+  h += T(16, top + 4.5 * ch, 'A = ways ↑', 'xs mut', 'middle', `transform="rotate(-90 16 ${top + 4.5 * ch})"`);
+  const rowsA = POW.slice().reverse();
+  const lookup = (S, A, W) => NB.find(e => e.S === S && e.A === A && e.W === W && isB(e));
+  const done = NB.filter(isB); const mx = done.length ? Math.max(...done.map(e => e.misses)) : 1, mn = done.length ? Math.min(...done.map(e => e.misses)) : 0;
+  rowsA.forEach((A, r) => { const y = top + r * ch; h += T(L - 10, y + ch / 2 + 4, A, 'xs mono b', 'end');
+    POW.forEach((W, c) => { const x = L + c * cw; if (A * W > words) return; const S = words / (A * W);
+      const e = lookup(S, A, W), isCur = cfg.S === S && cfg.A === A && cfg.W === W;
+      let cls = 'box2', extra = '';
+      if (e) { const t = mx === mn ? 1 : 1 - (e.misses - mn) / (mx - mn); extra = `style="fill:var(--accent);fill-opacity:${(0.15 + 0.7 * t).toFixed(2)};stroke:var(--accent)"`; cls = ''; }
+      h += `<g class="lat" data-s="${S}" data-a="${A}" data-w="${W}" style="cursor:pointer"><rect x="${x + 2}" y="${y + 2}" width="${cw - 4}" height="${ch - 4}" rx="6" class="${cls}" ${extra}${isCur ? ' stroke-width="3"' : ''}/>` +
+        T(x + cw / 2, y + 18, 'S=' + S, 'xs mono', 'middle') + T(x + cw / 2, y + 33, e ? e.misses + ' miss' : (S === 1 ? 'fully assoc.' : A === 1 ? 'direct' : ''), 'xs' + (e ? ' b' : ' mut'), 'middle') +
+        (isCur ? `<rect x="${x + 2}" y="${y + 2}" width="${cw - 4}" height="${ch - 4}" rx="6" class="nofill" style="stroke:var(--fg);stroke-width:2.5"/>` : '') + `<title>S=${S}, A=${A}, W=${W}${e ? ': ' + e.misses + ' misses (from your table)' : ''}</title></g>`; }); });
+  const H = top + 9 * ch + 20;
+  h += T(L, H - 4, `${words === 256 ? 'full budget' : words * 4 + ' B'} · ${done.length ? 'darker = fewer misses (your table only)' : 'cells fill in as you add configurations to your table'} · outlined = the simulator's current configuration`, 'xs mut');
+  $('#lattice').innerHTML = `<svg class="dg mw640" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Grid of all power-of-two configurations using ${words} words: columns are words per line W, rows are ways A, each cell gives the number of sets S.">${h}</svg>`;
+  $$('#lattice .lat').forEach(g => g.addEventListener('click', () => setCfg({S:+g.dataset.s, A:+g.dataset.a, W:+g.dataset.w, wh:'wb', wm:'wa', rp:'lru'}, true)));
+};
+$('#ls-words').addEventListener('change', window.__lattice);
+
+/* ---------------- init ---------------- */
+$('#tr-msg').innerHTML = defaultMsg('C statement order (loop 2: load b, store a, load d, store c)');
+setCfg({S:32, A:1, W:4, wh:'wb', wm:'wa', rp:'lru'});
+drawNB(); drawCompulsory(); drawFold();
+window.__ripesSim = {simulate, synthTrace, DEF_OFF, assembleAndRun, finishTrace};
+})();
+</script>
+</body>
+</html>
